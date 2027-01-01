@@ -65,6 +65,9 @@ section p{color:var(--soft)}
 #spares p{font-size:15px;margin-top:4px}
 #spareSticks{display:flex;gap:5px}
 #spareSticks svg{width:15px;height:70px}
+form{display:grid;gap:6px;margin-top:14px}
+form label{font-weight:600}
+input{font:17px Hind,sans-serif;color:var(--ink);background:var(--field);border:2px solid var(--line);border-radius:8px;min-height:48px;padding:8px 12px;margin-bottom:8px;width:100%}
 .monthbar{display:flex;align-items:center;justify-content:space-between}
 .monthbar button{width:46px;padding:0;font-size:26px;border-color:var(--line)}
 #cal{display:grid;grid-template-columns:repeat(7,1fr);margin-top:12px;text-align:center}

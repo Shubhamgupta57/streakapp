@@ -1,6 +1,6 @@
 # Ember
 
-A daily streak PWA. Plain HTML, CSS and JavaScript with no build step and no server. History stays on the phone.
+A daily streak PWA. Plain HTML, CSS and JavaScript with no build step and no server of its own. History stays on the phone, plus an optional private copy in Supabase.
 
 ## Put it online (HTTPS is required to install it)
 - Netlify Drop: unzip, then drag the folder onto app.netlify.com/drop. Claim the site so it stays up.
@@ -11,6 +11,11 @@ Keep the same web address afterwards. History is tied to it.
 ## Install
 - Android: open the link in Chrome, then menu > Add to Home screen > Install.
 - iPhone: open the link in Safari, then Share > Add to Home Screen.
+
+## Cloud save (optional)
+1. Create a free Supabase project and run `supabase.sql` in its SQL Editor.
+2. Authentication > Users > Add user: create your login, with auto-confirm on. Then turn off new sign-ups in the sign-in settings.
+3. Put the project URL and the publishable key in `config.js`. Never use a secret key there.
 
 ## Change it
 - Habits, weekly targets and the 5 restores are at the top of `streak.js`.

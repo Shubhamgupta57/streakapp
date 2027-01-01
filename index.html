@@ -59,9 +59,20 @@
     <button class="primary" id="installBtn" hidden>Install app</button>
   </section>
 
+  <section id="cloud" hidden>
+    <h2>Cloud save</h2>
+    <p id="cloudText" role="status"></p>
+    <form id="signin">
+      <label for="email">Email</label><input id="email" type="email" autocomplete="username" required>
+      <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required>
+      <button class="primary" id="signinBtn">Sign in</button>
+    </form>
+    <div class="row" id="cloudRow"><button id="syncNow">Save now</button><button id="signout">Sign out</button></div>
+  </section>
+
   <section>
-    <h2>Backup</h2>
-    <p>Your history is stored only on this phone. Save a backup now and then, and before you change phones.</p>
+    <h2>Backup file</h2>
+    <p id="backupText">Your history is stored only on this phone. Save a backup now and then, and before you change phones.</p>
     <div class="row"><button id="export">Save backup</button><button id="import">Load backup</button></div>
     <input type="file" id="file" accept="application/json,.json" hidden>
     <p id="backupMsg" role="status"></p>
@@ -72,6 +83,8 @@
 <dialog id="ask"><h2>Replace your history?</h2><p id="askText"></p><div class="row"><button class="primary" id="askYes">Replace</button><button id="askNo">Keep current</button></div></dialog>
 <script src="quotes.js"></script>
 <script src="streak.js"></script>
+<script src="config.js"></script>
+<script src="cloud.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

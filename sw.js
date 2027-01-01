@@ -1,6 +1,6 @@
 // Change VERSION whenever you edit the app, so phones pick up the new files.
-const VERSION = 'ember-3';
-const FILES = ['./', 'index.html', 'app.css', 'app.js', 'streak.js', 'quotes.js', 'manifest.webmanifest',
+const VERSION = 'ember-4';
+const FILES = ['./', 'index.html', 'app.css', 'app.js', 'streak.js', 'quotes.js', 'config.js', 'cloud.js', 'manifest.webmanifest',
   'fonts/bowlby.woff2', 'fonts/hind-400.woff2', 'fonts/hind-600.woff2',
   'icons/192.png', 'icons/512.png', 'icons/180.png'];
 self.addEventListener('install', e => e.waitUntil(

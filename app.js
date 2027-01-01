@@ -9,19 +9,22 @@ const list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and 
 const isDay = s => /^\d{4}-\d\d-\d\d$/.test(s) && toKey(toDate(s)) === s;
 function clean(raw) { // returns a safe state, or null if this isn't one
   if (!raw || typeof raw !== 'object' || !isDay(raw.start) || raw.start > todayKey() || raw.start < '2020') return null;
-  const s = { start: raw.start, log: {}, restores: {}, letgo: isDay(raw.letgo) ? raw.letgo : '' };
+  const s = { start: raw.start, log: {}, restores: {}, at: {}, letgo: isDay(raw.letgo) ? raw.letgo : '' };
   for (const [d, v] of Object.entries(raw.log || {}))
     if (isDay(d) && Array.isArray(v)) s.log[d] = HABITS.map(h => h.id).filter(i => v.includes(i));
   for (const [d, u] of Object.entries(raw.restores || {})) if (isDay(d) && isDay(u)) s.restores[d] = u;
+  for (const [d, t] of Object.entries(raw.at || {})) if (isDay(d) && Number.isFinite(t)) s.at[d] = t;
   return s;
 }
 let state;
 try { state = clean(JSON.parse(localStorage.getItem(KEY))); } catch {}
-state ||= { start: todayKey(), log: {}, restores: {}, letgo: '' };
-function save() {
+state ||= { start: todayKey(), log: {}, restores: {}, at: {}, letgo: '' };
+function store() {
   try { localStorage.setItem(KEY, JSON.stringify(state)); }
   catch { $('backupMsg').textContent = 'This browser is blocking storage, so ticks won’t be kept. Turn off private browsing.'; }
 }
+// Call after every change the person makes; store() alone is for merged data.
+function save(...days) { for (const d of days) state.at[d] = Date.now(); store(); Cloud.changed(); }
 
 let today = todayKey(), view = today.slice(0, 7), sheetDay = null, result;
 
@@ -109,7 +112,7 @@ function toggle(day, id) {
   state.log[day] = [...done];
   // Ticking a restored day until it counts by itself gives the restore back.
   if (state.restores[day] && compute(state, today).days[day].status === 'kept') delete state.restores[day];
-  save(); render();
+  save(day); render();
   if (before !== 'kept' && result.days[today].status === 'kept') {
     document.body.classList.remove('flare'); void document.body.offsetWidth; document.body.classList.add('flare');
     navigator.vibrate?.([40, 60, 90]);
@@ -140,7 +143,7 @@ $('restore').onclick = () => {
   if (rollover()) return;
   const b = findBreak(state, today, result); if (!b?.affordable) return;
   for (const d of b.gap) state.restores[d] = today;
-  save(); render(); scrollTo({ top: 0, behavior: 'smooth' });
+  save(...b.gap); render(); scrollTo({ top: 0, behavior: 'smooth' });
 };
 $('letgo').onclick = () => { const b = findBreak(state, today, result); if (b) { state.letgo = b.gap.at(-1); save(); render(); } };
 const shift = n => { const [y, m] = view.split('-').map(Number); view = toKey(new Date(y, m - 1 + n, 1, 12)).slice(0, 7); render(); };
@@ -173,7 +176,8 @@ $('file').onchange = async e => {
   $('askText').textContent = `The backup starts on ${fmt(incoming.start)} and has a ${r.streak}-day streak. It replaces everything on this phone.`;
   $('ask').showModal();
 };
-$('askYes').onclick = () => { state = incoming; view = today.slice(0, 7); save(); render(); $('ask').close(); $('backupMsg').textContent = 'Backup loaded.'; };
+$('askYes').onclick = () => { const days = [state, incoming].flatMap(s => [...Object.keys(s.log), ...Object.keys(s.restores)]);
+  state = incoming; view = today.slice(0, 7); save(...days); render(); $('ask').close(); $('backupMsg').textContent = 'Backup loaded.'; };
 $('askNo').onclick = () => $('ask').close();
 
 // A new day can begin while the app is open.
@@ -197,6 +201,49 @@ if (!standalone) {
   $('installBtn').onclick = async () => { await prompt?.prompt(); $('installBtn').hidden = true; };
   addEventListener('appinstalled', () => $('install').hidden = true);
 }
-save(); render();
+store(); render();
+
+const TEXT = {
+  out: 'Sign in to keep your streak safe if you lose or change your phone.',
+  saving: 'Saving…',
+  saved: () => `Saved to the cloud at ${new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}.`,
+  offline: 'Can’t reach the cloud. Your ticks are safe on this phone and will be saved when you’re back online.',
+  expired: 'Your sign-in ended. Sign in again to keep saving to the cloud. Your ticks are still on this phone.',
+  error: why => `The cloud refused the save (${why}). Your ticks are still on this phone.`,
+};
+function cloudStatus(kind, why) {
+  const s = Cloud.session(), t = TEXT[kind];
+  $('cloudText').textContent = typeof t === 'function' ? t(why) : t;
+  $('signin').hidden = !!s; $('cloudRow').hidden = !s;
+  $('backupText').textContent = s ? `Signed in as ${s.email}, so your history is kept in the cloud too. A file is an extra copy.`
+    : 'Your history is stored only on this phone. Save a backup now and then, and before you change phones.';
+}
+if (Cloud.enabled) {
+  $('cloud').hidden = false;
+  const read = data => { const s = clean(data); if (!s) throw Object.assign(new Error('the saved copy can’t be read'), { unreadable: true }); return s; };
+  Cloud.start({
+    state: () => state, status: cloudStatus, same: (remote, mine) => sameState(read(remote), mine),
+    receive(data) {
+      const merged = mergeStates(state, read(data));
+      if (sameState(merged, state)) return;
+      state = merged; store(); render(); if ($('sheet').open) renderSheet();
+    },
+  });
+  cloudStatus('out');
+  $('signin').onsubmit = async e => {
+    e.preventDefault(); $('signinBtn').disabled = true; $('cloudText').textContent = 'Signing in…';
+    try { await Cloud.signIn($('email').value.trim(), $('password').value); $('password').value = ''; }
+    catch (x) {
+      $('cloudText').textContent = x.code === 'invalid_credentials' ? 'That email and password don’t match. Check both and try again.'
+        : x.status ? `Couldn’t sign in (${x.message}).` : 'Can’t reach the cloud. Check your connection and try again.';
+    }
+    $('signinBtn').disabled = false;
+  };
+  $('syncNow').onclick = () => Cloud.sync();
+  $('signout').onclick = () => { Cloud.signOut(); cloudStatus('out'); };
+  addEventListener('online', () => Cloud.sync());
+  document.addEventListener('visibilitychange', () => Cloud.sync()); // pulls on return, saves on leaving
+  Cloud.sync();
+}
 navigator.storage?.persist?.().catch(() => {});
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(console.warn);
