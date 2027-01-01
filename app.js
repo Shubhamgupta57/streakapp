@@ -42,16 +42,16 @@ function save(...days) { for (const d of days) state.at[d] = Date.now(); store()
 
 let today = todayKey(), view = today.slice(0, 7), sheetDay = null, result;
 
-const STICK = '<rect class="stick" x="8" y="20" width="4" height="32" rx="1"/>';
-const MATCH = {
-  kept: STICK + '<path class="fire" d="M10 1c2 6 7 9 7 15a7 7 0 0 1-14 0c0-4 2-5 3-8l2 3c0-4 1-7 2-10Z"/>',
-  restored: STICK + '<path class="cool" d="M10 1c2 6 7 9 7 15a7 7 0 0 1-14 0c0-4 2-5 3-8l2 3c0-4 1-7 2-10Z"/>',
-  missed: '<path class="burnt" d="M8 52V33l-5-9 3-2 6 10v20Z"/>',
-  holiday: '<rect class="stick" x="9" y="14" width="2.5" height="38" rx="1"/><path class="shade" d="M0 21a10 12 0 0 1 20 0q-2.500-3-5 0-2.500-3-5 0-2.500-3-5 0-2.500-3-5 0Z"/>',
-  rest: '<rect class="stick" x="8" y="12" width="4" height="40" rx="1"/>',
-  fresh: STICK + '<ellipse class="head" cx="10" cy="17" rx="4.5" ry="6.5"/>',
+// Calendar icons, all drawn in a 24 by 24 box.
+const flame = c => `<g class="${c}" transform="translate(3.1 .8) scale(.089)"><path class="fo" d="M104 4c10 42 84 78 84 154a88 88 0 0 1-176 0c0-38 22-58 34-84 6 16 12 24 22 30C64 66 78 30 104 4Z"/><path class="fi" d="M103 84c8 26 55 46 55 88a58 62 0 0 1-116 0c0-24 14-38 22-54 5 10 10 15 17 18-2-22 8-38 22-52Z"/></g>`;
+const DAY = {
+  kept: flame('hot'), restored: flame('cold'), used: flame('ash'),
+  missed: '<path class="cross" d="M7.500 7.500l9 9M16.500 7.500l-9 9"/>',
+  holiday: '<path class="shade" d="M2 13a10 10 0 0 1 20 0q-2.500-2.500-5 0-2.500-2.500-5 0-2.500-2.500-5 0-2.500-2.500-5 0Z"/><path class="pole" d="M12 12v7.500a2 2 0 0 0 4 0"/>',
+  rest: '<circle class="ring" cx="12" cy="12" r="4"/>',
+  next: '<circle class="dot" cx="12" cy="12" r="3"/>',
 };
-const match = k => `<svg viewBox="0 0 20 54" aria-hidden="true">${MATCH[k]}</svg>`;
+const dayIcon = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${DAY[k]}</svg>`;
 
 // What to show for a day. Today also lists activities that start counting tomorrow.
 function listFor(day) {
@@ -160,7 +160,7 @@ function render() {
   if (focus && !inSheet) $('tasks').querySelector(`[data-h=${focus}]`)?.focus();
 
   $('sparesTitle').textContent = `${plural(restoresLeft, 'restore')} left`;
-  $('spareSticks').innerHTML = [0, 1, 2, 3, 4].map(i => match(i < restoresLeft ? 'fresh' : 'missed')).join('');
+  $('spareSticks').innerHTML = [0, 1, 2, 3, 4].map(i => dayIcon(i < restoresLeft ? 'restored' : 'used')).join('');
 
   const [y, m] = view.split('-').map(Number), first = `${view}-01`;
   $('month').textContent = fmt(first, { month: 'long', year: 'numeric' });
@@ -172,14 +172,14 @@ function render() {
   for (let i = 1, n = new Date(y, m, 0).getDate(); i <= n; i++) {
     const d = `${view}-${String(i).padStart(2, '0')}`, st = days[d]?.status || (d > today && isHoliday(state, d) ? 'holiday' : '');
     const label = { kept: 'kept', restored: 'restored', missed: 'missed', holiday: 'holiday', rest: 'rest day', open: 'in progress' }[st] || 'no record';
-    html += `<button class="day${d === today ? ' today' : ''}${d < state.start ? ' pre' : ''}" data-d="${d}" aria-label="${fmt(d)}, ${label}"${days[d] ? '' : ' disabled'}>${match(MATCH[st] ? st : 'fresh')}${i}</button>`;
+    html += `<button class="day${d === today ? ' today' : ''}${d < state.start ? ' pre' : ''}" data-d="${d}" aria-label="${fmt(d)}, ${label}"${days[d] ? '' : ' disabled'}>${dayIcon(DAY[st] ? st : 'next')}${i}</button>`;
   }
   $('cal').innerHTML = html;
   renderLegend();
   if (typeof renderJournal === 'function') renderJournal();
   $('best').textContent = `Longest streak: ${plural(best, 'day')}. Counting since ${fmt(state.start, { day: 'numeric', month: 'long', year: 'numeric' })}.`;
 }
-const renderLegend = () => $('legend').innerHTML = [['kept', 'Kept'], ['restored', 'Restored'], ['missed', 'Missed'], ['holiday', 'Holiday'], ...(Object.values(result.days).some(d => d.status === 'rest') ? [['rest', 'Rest']] : []), ['fresh', 'To come']].map(([k, t]) => `<span>${match(k)}${t}</span>`).join('');
+const renderLegend = () => $('legend').innerHTML = [['kept', 'Kept'], ['restored', 'Restored'], ['missed', 'Missed'], ['holiday', 'Holiday'], ...(Object.values(result.days).some(d => d.status === 'rest') ? [['rest', 'Rest']] : []), ['next', 'To come']].map(([k, t]) => `<span>${dayIcon(k)}${t}</span>`).join('');
 
 const partied = new Set();
 function toggle(day, id) {

@@ -1,5 +1,5 @@
 // Change VERSION whenever you edit the app, so phones pick up the new files.
-const VERSION = 'ember-10';
+const VERSION = 'ember-11';
 const FILES = ['./', 'index.html', 'app.css', 'app.js', 'streak.js', 'quotes.js', 'config.js', 'gym.js', 'cloud.js', 'journal.js', 'manifest.webmanifest',
   'fonts/bowlby.woff2', 'fonts/gruppo.woff2', 'fonts/hind-400.woff2', 'fonts/hind-600.woff2',
   'icons/ember-192.png', 'icons/ember-512.png', 'icons/ember-180.png'];
