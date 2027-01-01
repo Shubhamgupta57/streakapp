@@ -46,6 +46,12 @@
     <div id="spareSticks" aria-hidden="true"></div>
   </section>
 
+  <section id="holiday">
+    <h2 id="holTitle"></h2>
+    <p id="holText"></p>
+    <div class="row"><button id="holSet"></button><button id="holEnd" hidden></button></div>
+  </section>
+
   <section>
     <div class="monthbar"><button id="prev" aria-label="Previous month">‹</button><h2 id="month"></h2><button id="next" aria-label="Next month">›</button></div>
     <div id="cal"></div>
@@ -80,6 +86,13 @@
 </main>
 
 <dialog id="sheet"><h2 id="sheetTitle"></h2><p id="sheetText"></p><div id="sheetTasks"></div><button class="primary" id="sheetClose">Close</button></dialog>
+<dialog id="hol"><h2>Holiday dates</h2>
+  <form id="holForm" novalidate>
+    <label for="holFrom">First day</label><input id="holFrom" type="date">
+    <label for="holTo">Last day</label><input id="holTo" type="date">
+    <p id="holNote" role="status"></p>
+    <button class="primary" id="holSave">Save holiday</button><button type="button" id="holCancel">Close</button>
+  </form></dialog>
 <dialog id="ask"><h2>Replace your history?</h2><p id="askText"></p><div class="row"><button class="primary" id="askYes">Replace</button><button id="askNo">Keep current</button></div></dialog>
 <script src="quotes.js"></script>
 <script src="streak.js"></script>

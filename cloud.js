@@ -4,7 +4,7 @@
 // Each day is taken from whichever side changed it last. Days with no
 // timestamp on either side (saved before cloud save existed) keep all ticks.
 function mergeStates(a, b) {
-  const out = { start: a.start < b.start ? a.start : b.start, log: {}, restores: {}, at: {}, letgo: a.letgo > b.letgo ? a.letgo : b.letgo };
+  const out = { start: a.start < b.start ? a.start : b.start, log: {}, restores: {}, at: {}, trips: {}, letgo: a.letgo > b.letgo ? a.letgo : b.letgo };
   const days = new Set([a, b].flatMap(s => [...Object.keys(s.log), ...Object.keys(s.restores), ...Object.keys(s.at)]));
   for (const d of [...days].sort()) {
     const ta = a.at[d] || 0, tb = b.at[d] || 0;
@@ -14,6 +14,10 @@ function mergeStates(a, b) {
     const used = from.map(s => s.restores[d]).filter(Boolean).sort()[0];
     if (used) out.restores[d] = used;
     if (ta || tb) out.at[d] = Math.max(ta, tb);
+  }
+  for (const from of [...new Set([...Object.keys(a.trips || {}), ...Object.keys(b.trips || {})])].sort()) {
+    const x = a.trips?.[from], y = b.trips?.[from], t = !y || x?.at >= y.at ? x : y;
+    out.trips[from] = { to: t.to, at: t.at };
   }
   return out;
 }

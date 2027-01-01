@@ -9,16 +9,18 @@ const list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and 
 const isDay = s => /^\d{4}-\d\d-\d\d$/.test(s) && toKey(toDate(s)) === s;
 function clean(raw) { // returns a safe state, or null if this isn't one
   if (!raw || typeof raw !== 'object' || !isDay(raw.start) || raw.start > todayKey() || raw.start < '2020') return null;
-  const s = { start: raw.start, log: {}, restores: {}, at: {}, letgo: isDay(raw.letgo) ? raw.letgo : '' };
+  const s = { start: raw.start, log: {}, restores: {}, at: {}, trips: {}, letgo: isDay(raw.letgo) ? raw.letgo : '' };
   for (const [d, v] of Object.entries(raw.log || {}))
     if (isDay(d) && Array.isArray(v)) s.log[d] = HABITS.map(h => h.id).filter(i => v.includes(i));
   for (const [d, u] of Object.entries(raw.restores || {})) if (isDay(d) && isDay(u)) s.restores[d] = u;
   for (const [d, t] of Object.entries(raw.at || {})) if (isDay(d) && Number.isFinite(t)) s.at[d] = t;
+  for (const [d, t] of Object.entries(raw.trips || {}))
+    if (isDay(d) && t && (t.to === '' || (isDay(t.to) && t.to >= d))) s.trips[d] = { to: t.to, at: Number.isFinite(t.at) ? t.at : 0 };
   return s;
 }
 let state;
 try { state = clean(JSON.parse(localStorage.getItem(KEY))); } catch {}
-state ||= { start: todayKey(), log: {}, restores: {}, at: {}, letgo: '' };
+state ||= { start: todayKey(), log: {}, restores: {}, at: {}, trips: {}, letgo: '' };
 function store() {
   try { localStorage.setItem(KEY, JSON.stringify(state)); }
   catch { $('backupMsg').textContent = 'This browser is blocking storage, so ticks won’t be kept. Turn off private browsing.'; }
@@ -33,6 +35,7 @@ const MATCH = {
   kept: STICK + '<path class="fire" d="M10 1c2 6 7 9 7 15a7 7 0 0 1-14 0c0-4 2-5 3-8l2 3c0-4 1-7 2-10Z"/>',
   restored: STICK + '<path class="cool" d="M10 1c2 6 7 9 7 15a7 7 0 0 1-14 0c0-4 2-5 3-8l2 3c0-4 1-7 2-10Z"/>',
   missed: '<path class="burnt" d="M8 52V33l-5-9 3-2 6 10v20Z"/>',
+  holiday: '<rect class="stick" x="9" y="14" width="2.5" height="38" rx="1"/><path class="shade" d="M0 21a10 12 0 0 1 20 0q-2.500-3-5 0-2.500-3-5 0-2.500-3-5 0-2.500-3-5 0Z"/>',
   fresh: STICK + '<ellipse class="head" cx="10" cy="17" rx="4.5" ry="6.5"/>',
 };
 const match = k => `<svg viewBox="0 0 20 54" aria-hidden="true">${MATCH[k]}</svg>`;
@@ -40,6 +43,7 @@ const match = k => `<svg viewBox="0 0 20 54" aria-hidden="true">${MATCH[k]}</svg
 function taskHTML(h, day) {
   const info = result.days[day], on = info.done.includes(h.id), rest = info.restLeft[h.id];
   const note = on ? 'Done'
+    : isHoliday(state, day) ? 'Optional on holiday'
     : rest ? `Skipping uses 1 of ${plural(rest, 'rest day')} left`
     : h.perWeek < 7 ? '<span class="must">No rest days left, needed today</span>' : 'Every day';
   const mon = mondayOf(day), wk = WEEK.map((_, i) => (state.log[addDays(mon, i)] || []).includes(h.id));
@@ -48,12 +52,30 @@ function taskHTML(h, day) {
     <span class="tick"><svg viewBox="0 0 24 24"><path d="M4 13l5 5L20 6"/></svg></span></button>`;
 }
 
+// The holiday that is on now or coming next.
+function currentTrip() {
+  const from = Object.keys(state.trips).sort().find(f => state.trips[f].to >= today);
+  return from && { from, to: state.trips[from].to, on: from <= today };
+}
+function renderHoliday() {
+  const t = currentTrip();
+  $('holTitle').textContent = !t ? 'Holiday mode' : t.on ? 'You’re on holiday' : 'Holiday planned';
+  $('holText').textContent = !t ? 'Going away? Set the dates and your streak pauses until you’re back.'
+    : t.on ? `Your streak is paused until ${fmt(t.to)}, and picks up again on ${fmt(addDays(t.to, 1))}. If you finish a day anyway, it still counts.`
+    : `${fmt(t.from)} to ${fmt(t.to)}. Your streak pauses on those days.`;
+  $('holSet').textContent = !t ? 'Set holiday dates' : t.on ? 'Change last day' : 'Change dates';
+  $('holEnd').hidden = !t;
+  if (t) $('holEnd').textContent = t.on ? 'End holiday today' : 'Cancel holiday';
+}
+
 function renderStatus() {
   const t = result.days[today];
   let msg;
   if (t.status === 'kept') {
     const resting = HABITS.filter(h => !t.done.includes(h.id)).map(h => ({ gym: 'gym', read: 'reading' })[h.id]);
-    msg = resting.length ? `Today counts, with a rest day for ${list(resting)}` : 'All done. Today counts.';
+    msg = resting.length && !isHoliday(state, today) ? `Today counts, with a rest day for ${list(resting)}` : resting.length ? 'Done on holiday. Today counts.' : 'All done. Today counts.';
+  } else if (t.status === 'holiday') {
+    msg = `Streak paused. Back on ${fmt(addDays(currentTrip().to, 1))}`;
   } else {
     const now = new Date(), mins = Math.ceil((new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now) / 6e4);
     const time = mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}m`;
@@ -66,6 +88,8 @@ function render() {
   result = compute(state, today);
   const { days, streak, best, restoresLeft } = result, t = days[today];
   document.body.classList.toggle('lit', t.status === 'kept');
+  document.body.classList.toggle('away', t.status === 'holiday');
+  renderHoliday();
   $('count').textContent = streak;
   $('count').classList.toggle('long', streak > 99);
   $('unit').textContent = streak === 1 ? 'day' : 'days';
@@ -97,14 +121,14 @@ function render() {
   let html = WEEK.map(w => `<span>${w}</span>`).join('');
   html += '<span></span>'.repeat((toDate(first).getDay() + 6) % 7);
   for (let i = 1, n = new Date(y, m, 0).getDate(); i <= n; i++) {
-    const d = `${view}-${String(i).padStart(2, '0')}`, st = days[d]?.status;
-    const label = { kept: 'kept', restored: 'restored', missed: 'missed', open: 'in progress' }[st] || 'no record';
-    html += `<button class="day${d === today ? ' today' : ''}${d < state.start ? ' pre' : ''}" data-d="${d}" aria-label="${fmt(d)}, ${label}"${st ? '' : ' disabled'}>${match(MATCH[st] ? st : 'fresh')}${i}</button>`;
+    const d = `${view}-${String(i).padStart(2, '0')}`, st = days[d]?.status || (d > today && isHoliday(state, d) ? 'holiday' : '');
+    const label = { kept: 'kept', restored: 'restored', missed: 'missed', holiday: 'holiday', open: 'in progress' }[st] || 'no record';
+    html += `<button class="day${d === today ? ' today' : ''}${d < state.start ? ' pre' : ''}" data-d="${d}" aria-label="${fmt(d)}, ${label}"${days[d] ? '' : ' disabled'}>${match(MATCH[st] ? st : 'fresh')}${i}</button>`;
   }
   $('cal').innerHTML = html;
   $('best').textContent = `Longest streak: ${plural(best, 'day')}. Counting since ${fmt(state.start, { day: 'numeric', month: 'long', year: 'numeric' })}.`;
 }
-$('legend').innerHTML = [['kept', 'Kept'], ['restored', 'Restored'], ['missed', 'Missed'], ['fresh', 'To come']].map(([k, t]) => `<span>${match(k)}${t}</span>`).join('');
+$('legend').innerHTML = [['kept', 'Kept'], ['restored', 'Restored'], ['missed', 'Missed'], ['holiday', 'Holiday'], ['fresh', 'To come']].map(([k, t]) => `<span>${match(k)}${t}</span>`).join('');
 
 function toggle(day, id) {
   const before = result.days[today].status, done = new Set(state.log[day] || []);
@@ -123,7 +147,7 @@ $('tasks').onclick = e => { const b = e.target.closest('[data-h]'); if (b && !ro
 function renderSheet() {
   const info = result.days[sheetDay], editable = sheetDay === addDays(today, -1);
   $('sheetTitle').textContent = fmt(sheetDay, { weekday: 'long', day: 'numeric', month: 'long' });
-  $('sheetText').textContent = { kept: `Kept. Streak was ${plural(info.streak, 'day')}.`, restored: 'Saved with a restore.', missed: 'Missed.', open: 'In progress.' }[info.status]
+  $('sheetText').textContent = { kept: `Kept. Streak was ${plural(info.streak, 'day')}.`, restored: 'Saved with a restore.', missed: 'Missed.', holiday: 'Holiday. The streak was paused.', open: 'In progress.' }[info.status]
     + (editable ? ' Forgot to log something? You can still tick yesterday.' : '');
   $('sheetTasks').innerHTML = HABITS.map(h => taskHTML(h, sheetDay)).join('');
   if (!editable) $('sheetTasks').querySelectorAll('button').forEach(b => b.disabled = true);
@@ -146,6 +170,40 @@ $('restore').onclick = () => {
   save(...b.gap); render(); scrollTo({ top: 0, behavior: 'smooth' });
 };
 $('letgo').onclick = () => { const b = findBreak(state, today, result); if (b) { state.letgo = b.gap.at(-1); save(); render(); } };
+const setTrip = (from, to) => { state.trips[from] = { to, at: Date.now() }; };
+function checkHoliday() { // returns what's wrong, or ''
+  const from = $('holFrom').value, to = $('holTo').value, t = currentTrip();
+  if (!from || !to) return 'Choose both dates.';
+  if (!t?.on && from < today) return 'The first day can’t be in the past.';
+  if (to < from) return 'The last day is before the first day.';
+  if (to < today) return 'The last day can’t be in the past. To stop now, use End holiday today.';
+  if (addDays(from, MAX_HOLIDAY_DAYS - 1) < to) return `A holiday can be up to ${MAX_HOLIDAY_DAYS} days.`;
+  return '';
+}
+const noteHoliday = () => {
+  const bad = checkHoliday(), from = $('holFrom').value, to = $('holTo').value;
+  $('holNote').textContent = bad || `${plural(Math.round((toDate(to) - toDate(from)) / 864e5) + 1, 'day')} paused. Back on ${fmt(addDays(to, 1))}.`;
+  return !bad;
+};
+$('holSet').onclick = () => {
+  rollover(); const t = currentTrip();
+  $('holFrom').value = t?.from || today; $('holTo').value = t?.to || today; $('holFrom').disabled = !!t?.on;
+  $('holFrom').min = today; $('holTo').min = today;
+  noteHoliday(); $('hol').showModal();
+};
+$('holFrom').onchange = () => { if ($('holTo').value < $('holFrom').value) $('holTo').value = $('holFrom').value; noteHoliday(); };
+$('holTo').onchange = noteHoliday;
+$('holCancel').onclick = () => $('hol').close();
+$('holForm').onsubmit = e => {
+  e.preventDefault(); if (!noteHoliday()) return;
+  const t = currentTrip(), from = $('holFrom').value;
+  if (t && t.from !== from) setTrip(t.from, '');
+  setTrip(from, $('holTo').value); save(); render(); $('hol').close();
+};
+$('holEnd').onclick = () => {
+  rollover(); const t = currentTrip(); if (!t) return;
+  setTrip(t.from, t.from < today ? addDays(today, -1) : ''); save(); render();
+};
 const shift = n => { const [y, m] = view.split('-').map(Number); view = toKey(new Date(y, m - 1 + n, 1, 12)).slice(0, 7); render(); };
 $('prev').onclick = () => shift(-1);
 $('next').onclick = () => shift(1);
@@ -177,6 +235,8 @@ $('file').onchange = async e => {
   $('ask').showModal();
 };
 $('askYes').onclick = () => { const days = [state, incoming].flatMap(s => [...Object.keys(s.log), ...Object.keys(s.restores)]);
+  for (const f of Object.keys(state.trips)) incoming.trips[f] ||= { to: '' };
+  for (const t of Object.values(incoming.trips)) t.at = Date.now();
   state = incoming; view = today.slice(0, 7); save(...days); render(); $('ask').close(); $('backupMsg').textContent = 'Backup loaded.'; };
 $('askNo').onclick = () => $('ask').close();
 
@@ -184,7 +244,7 @@ $('askNo').onclick = () => $('ask').close();
 function rollover() {
   if (todayKey() === today) return false;
   if (view === today.slice(0, 7)) view = todayKey().slice(0, 7);
-  today = todayKey(); $('sheet').close(); render(); return true;
+  today = todayKey(); $('sheet').close(); $('hol').close(); render(); return true;
 }
 const tick = () => { if (!rollover()) renderStatus(); };
 document.addEventListener('visibilitychange', () => document.hidden || tick());

@@ -14,15 +14,20 @@ const toKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0
 const addDays = (s, n) => { const d = toDate(s); d.setDate(d.getDate() + n); return toKey(d); };
 const mondayOf = s => addDays(s, -((toDate(s).getDay() + 6) % 7));
 
-// state: { start, log: { day: [habitId] }, restores: { missedDay: dayItWasUsed } }
+// Holidays are kept by start day: { from: { to, at } }. An empty `to` means cancelled.
+const MAX_HOLIDAY_DAYS = 90;
+const isHoliday = (state, d) => Object.entries(state.trips || {}).some(([from, t]) => t.to && from <= d && d <= t.to);
+
+// state: { start, log: { day: [habitId] }, restores: { missedDay: dayItWasUsed }, trips }
 // A day is kept when every habit is either done or covered by a rest day left
 // in that Monday-to-Sunday week (gym has 3, reading has 1, the others 0).
+// A holiday never breaks the streak or uses rest days, but a day finished anyway still counts.
 function compute(state, today) {
   const days = {};
   let streak = 0, best = 0, week = '', skips = {};
   for (let d = state.start; d <= today; d = addDays(d, 1)) {
     if (mondayOf(d) !== week) { week = mondayOf(d); skips = {}; }
-    const done = state.log[d] || [];
+    const done = state.log[d] || [], away = isHoliday(state, d);
     const restLeft = {}, missing = [];
     for (const h of HABITS) {
       restLeft[h.id] = Math.max(0, 7 - h.perWeek - (skips[h.id] || 0));
@@ -30,11 +35,12 @@ function compute(state, today) {
     }
     let status;
     if (!missing.length) { status = 'kept'; streak++; }
+    else if (away) status = 'holiday';
     else if (d === today) status = 'open';
     else if (state.restores[d]) status = 'restored';
     else { status = 'missed'; streak = 0; }
     // A restore covers the whole day, so it uses no rest days.
-    if (status !== 'restored')
+    if (status !== 'restored' && !away)
       for (const h of HABITS) if (!done.includes(h.id)) skips[h.id] = (skips[h.id] || 0) + 1;
     best = Math.max(best, streak);
     days[d] = { status, done, missing, restLeft, streak };
@@ -55,4 +61,4 @@ function findBreak(state, today, result) {
   return { gap, lost, affordable: gap.length <= result.restoresLeft };
 }
 
-if (typeof module !== 'undefined') module.exports = { HABITS, compute, findBreak, addDays, mondayOf, toKey, toDate };
+if (typeof module !== 'undefined') module.exports = { HABITS, compute, findBreak, isHoliday, addDays, mondayOf, toKey, toDate };
