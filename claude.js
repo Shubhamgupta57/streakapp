@@ -8,6 +8,11 @@ const claudeSays = e => ({
   limit: 'You’ve asked 40 questions today, which is the daily limit. It resets at midnight.', busy: 'Claude is busy right now. Try again in a minute.',
 }[e.message] || serverSays(e));
 
+// With an API key on the server, Ask answers inside Ember. Without one it opens the person's own Claude,
+// which reads Ember through the connector. Opening Connect Claude checks which it is.
+let inside = false; try { inside = !!localStorage.getItem('ember-ai'); } catch {}
+function askMode(on) { inside = !!on; try { on ? localStorage.setItem('ember-ai', '1') : localStorage.removeItem('ember-ai'); } catch {} drawAsk(); }
+
 // ---- Connector link ----
 const usedText = t => t ? `Claude last connected on ${new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}.` : 'Claude hasn’t used the link yet.';
 function drawLink(s, msg = '') { $('claudeShort').textContent = s?.linked ? (s.used ? 'On' : 'Waiting for Claude') : 'Off'; $('linkOff').hidden = !s?.linked; resetTap($('linkMake'), s?.linked ? 'Make a new link' : 'Create link'); $('claudeMsg').textContent = msg; }
@@ -16,7 +21,7 @@ async function linkJob(job) {
   $('linkMake').disabled = $('linkOff').disabled = true; $('claudeMsg').textContent = 'One moment…';
   try { await job(); } catch (e) { console.warn(e); $('claudeMsg').textContent = claudeSays(e); } finally { $('linkMake').disabled = $('linkOff').disabled = false; }
 }
-$('claudeBox').ontoggle = () => { if ($('claudeBox').open && $('linkBox').hidden) linkJob(async () => { const s = await ember('status'); drawLink(s, s.linked ? usedText(s.used) : ''); }); };
+$('claudeBox').ontoggle = () => { if ($('claudeBox').open && $('linkBox').hidden) linkJob(async () => { const s = await ember('status'); askMode(s.ai); drawLink(s, s.linked ? usedText(s.used) : ''); }); };
 const makeLink = () => linkJob(async () => { const { link } = await ember('link'); $('linkText').value = link; $('linkBox').hidden = false; drawLink({ linked: true }, 'Link ready. Copy it now.'); });
 $('linkMake').onclick = e => $('linkOff').hidden ? makeLink() : twoTap(e.currentTarget, 'Tap again: the old link stops', makeLink);
 $('linkCopy').onclick = async () => { try { await navigator.clipboard.writeText($('linkText').value); $('claudeMsg').textContent = 'Copied.'; } catch { $('linkText').select(); $('claudeMsg').textContent = 'Press and hold the link to copy it.'; } };
@@ -30,12 +35,23 @@ let turns = draft.get('ask') || [], asking = false;
 const styled = t => esc(t).split(/\n+/).map(l => l.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')).map(l => /^\s*[-•] /.test(l) ? `<p class="dot">${l.replace(/^\s*[-•] /, '')}</p>` : `<p>${l}</p>`).join('');
 function drawAsk() {
   $('askLog').innerHTML = turns.map(t => `<article class="${t.role}">${t.role === 'user' ? `<p>${esc(t.text)}</p>` : styled(t.text)}</article>`).join('') + (asking ? '<article class="assistant"><p>Looking at your records…</p></article>' : '');
+  $('askIntro').textContent = inside ? 'It can see your streak, gym record and notes, and nothing else. Your question and those records go to Claude to be answered.' : 'Tap a question or write your own. It opens your Claude app, which reads your Ember records to answer.';
+  $('askBtn').textContent = inside ? 'Ask' : 'Ask in Claude';
   $('askIntro').hidden = $('askIdeas').hidden = !!turns.length; $('askClear').hidden = !turns.length || asking; $('askForm').querySelector('button').disabled = asking;
 }
 $('askIdeas').innerHTML = IDEAS.map(q => `<button type="button">${q}</button>`).join('');
 $('askIdeas').onclick = e => { if (e.target.closest('button')) askClaude(e.target.textContent); };
+// Copies the question too, in case the app opens without it.
+async function openClaude(q) {
+  const full = `${q}\n\nUse my Ember connector to answer.`, query = `claude.ai/new?q=${encodeURIComponent(full)}`, web = `https://${query}`;
+  const copied = await Promise.race([navigator.clipboard?.writeText(full).then(() => true, () => false) ?? false, new Promise(r => setTimeout(() => r(false), 400))]);
+  $('askMsg').textContent = copied ? 'Your question is copied. If Claude opens with an empty box, paste it there.' : 'If Claude opens with an empty box, type your question there.';
+  $('askWeb').hidden = false; $('askWeb').querySelector('a').href = web; $('askText').value = '';
+  if (/iPhone|iPad|Android/.test(navigator.userAgent)) location.href = `claude://${query}`; else window.open(web, '_blank', 'noopener');
+}
 async function askClaude(q) {
   q = q.trim(); if (!q || asking) return;
+  if (!inside) return openClaude(q);
   if (!Cloud.session()) { $('askMsg').textContent = 'Sign in first. It’s under Cloud save and backup, at the bottom of the dashboard.'; return; }
   asking = true; $('askMsg').textContent = ''; $('askText').value = ''; turns.push({ role: 'user', text: q }); drawAsk(); $('askLog').lastChild.scrollIntoView({ block: 'center' });
   try { await Cloud.sync(); const { answer } = await ember('ask', { turns: turns.slice(-9) }, 90000); turns.push({ role: 'assistant', text: answer }); }

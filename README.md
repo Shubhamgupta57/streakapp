@@ -26,7 +26,7 @@ Keep the same web address afterwards. History is tied to it.
 Both use the same `ember` function.
 1. Run `supabase/claude.sql` in the SQL Editor.
 2. Connector: in Ember, open Connect Claude, create the link, and add it in Claude as a custom connector with no sign-in. The link is a password; only its hash is stored, and Disconnect turns it off.
-3. Ask: add a Claude API key as the Edge Function secret `ANTHROPIC_API_KEY`. Never put it in this repo. `EMBER_MODEL` can name another model.
+3. Ask opens your own Claude app, which answers through the connector. To get answers inside Ember instead, add a Claude API key as the Edge Function secret `ANTHROPIC_API_KEY`. Never put it in this repo. `EMBER_MODEL` can name another model. The app notices the key when you next open Connect Claude.
 
 `index.ts` is made by `supabase/build.sh` from `supabase/src/ember.ts` and the rule files. Run it after changing either.
 

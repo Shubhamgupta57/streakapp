@@ -225,3 +225,4 @@ body.writing #tabs{display:none}
 #askIdeas{display:grid;gap:10px;margin:16px 0}#askIdeas button{text-align:left;border-color:var(--line);font-weight:400}#askLog article{margin:14px 0;overflow-wrap:anywhere;line-height:1.5;scroll-margin:16px}#askLog .user{margin-left:40px;padding:10px 14px;border-radius:12px;background:var(--field)}#askLog p{margin:0 0 8px;color:var(--ink)}#askLog article p:last-child{margin:0}#askLog b{font-weight:600}#askLog .dot{padding-left:18px;position:relative}#askLog .dot::before{content:"";position:absolute;left:3px;top:.62em;width:6px;height:6px;border-radius:50%;background:var(--yellow)}
 #askForm{margin-top:18px}#askForm label{font-weight:600;display:block;margin-bottom:6px}#askForm .primary{width:100%}
 .say{margin-top:12px!important}.head2+#askIntro{margin-top:8px}#linkCopy+p{margin-top:10px}
+#askWeb a{color:var(--yellow)}#askMsg{margin-bottom:0}
