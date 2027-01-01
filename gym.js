@@ -5,7 +5,7 @@
 //   lifts:     { 'day_exerciseId': { day, ex, plan, sets: [[kg, reps]], at } }   no sets = deleted
 //   notes:     { id: { day, book, text, take, gone, at } }
 const JOURNAL = ['plans', 'exercises', 'lifts', 'notes'];
-const LIMITS = { planName: 20, exercise: 40, book: 60, text: 1000, take: 200, sets: 20, kg: 999, reps: 999, plans: 7, perPlan: 15 };
+const LIMITS = { planName: 20, exercise: 40, book: 60, text: 5000, take: 1000, sets: 20, kg: 999, reps: 999, plans: 7, perPlan: 15 };
 const STARTERS = [
   ['upa', 'Upper A', ['Incline dumbbell press', 'Lat pulldown', 'Shoulder press']],
   ['loa', 'Lower A', ['Squat', 'Romanian deadlift', 'Leg extension']],

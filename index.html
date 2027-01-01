@@ -100,6 +100,14 @@
 
 <main id="view-gym" class="view" hidden>
   <h1>Gym record</h1>
+  <div id="week">
+    <div class="monthbar"><button id="weekPrev" aria-label="Week before">‹</button><div><h2 id="weekTitle"></h2><small id="weekDates"></small></div><button id="weekNext" aria-label="Week after">›</button></div>
+    <div id="weekMode" class="two"><button data-mode="days">By day</button><button data-mode="versus" id="versusBtn"></button></div>
+    <div id="weekDays"><div id="bars"></div><h3 id="weekDay"></h3><div id="weekRows"></div><button id="weekEdit"></button></div>
+    <div id="weekVersus"></div>
+    <p id="weekNote"></p>
+  </div>
+  <h2 id="logHead">Log a workout</h2>
   <div id="dayBar"><button id="dayPrev" aria-label="Day before">‹</button>
     <label><b id="dayText"></b><small id="daySub"></small><input id="dayPick" type="date" aria-label="Workout date"></label>
     <button id="dayNext" aria-label="Day after">›</button></div>
@@ -128,14 +136,16 @@
 <main id="view-notes" class="view" hidden>
   <div id="shelf">
     <div class="head2"><h1>Reading notes</h1><button class="primary" id="noteAdd">Add note</button></div>
+    <button id="unfinished" hidden><b>Unfinished note</b><small id="unfinishedText"></small></button>
+    <div id="nowReading" hidden><small>Reading now</small><h2 id="nowTitle"></h2><p id="nowSub"></p><p id="nowTake"></p><div class="two"><button id="nowAdd" class="primary"></button><button id="nowOpen">See all days</button></div></div>
     <label for="noteFind">Search</label><input id="noteFind" type="search" autocomplete="off" placeholder="A word or a book">
-    <div id="noteMode"><button data-mode="books">By book</button><button data-mode="dates">By date</button></div>
+    <div id="noteMode" class="two"><button data-mode="books">By book</button><button data-mode="dates">By date</button></div>
     <div class="monthbar" id="noteMonthBar"><button type="button" id="notePrev" aria-label="Previous month">‹</button><h2 id="noteMonth"></h2><button type="button" id="noteNext" aria-label="Next month">›</button></div>
     <p id="noteCount" role="status"></p>
     <div id="noteRows"></div>
   </div>
   <div id="book" hidden>
-    <button id="bookBack">‹ All books</button>
+    <button class="back" id="bookBack">‹ All books</button>
     <h1 id="bookTitle"></h1>
     <p id="bookSub"></p>
     <button class="primary wide" id="bookAdd">Add note</button>
@@ -144,6 +154,28 @@
       <form id="bookForm"><label for="bookName">Book name</label><input id="bookName" maxlength="60" autocomplete="off">
       <p>Use the exact name of another book to join the two together.</p><button class="primary">Save name</button></form></details>
   </div>
+  <div id="read" hidden>
+    <button class="back" id="readBack"></button>
+    <h1 id="readDay" tabindex="-1"></h1>
+    <h3>What I learned</h3><div id="readText"></div>
+    <div id="takeBox"><h3>My takeaway</h3><div id="readTake"></div></div>
+    <div class="two"><button id="readPrev">‹ Earlier day</button><button id="readNext">Later day ›</button></div>
+    <button class="wide" id="readEdit">Edit note</button>
+  </div>
+  <form id="write" novalidate hidden>
+    <div class="head2"><button type="button" class="back" id="writeBack">‹ Back</button><button class="primary">Save</button></div>
+    <h1 id="noteHead" tabindex="-1"></h1>
+    <p id="noteMsg" role="status"></p>
+    <label for="noteDay">Day</label><input id="noteDay" type="date">
+    <fieldset><legend>Book</legend><div id="bookPick"></div></fieldset>
+    <div id="newBook"><label for="noteBook">Name of the book</label><input id="noteBook" maxlength="60" autocomplete="off" placeholder="Atomic Habits"></div>
+    <label for="noteText">What I learned</label><textarea id="noteText" rows="7" maxlength="5000" placeholder="One point per line"></textarea>
+    <label for="noteTake">My takeaway</label><textarea id="noteTake" rows="3" maxlength="1000" placeholder="What will you do with it?"></textarea>
+    <p>You can speak instead of typing: tap the mic on your keyboard.</p>
+    <button class="primary">Save note</button>
+    <button type="button" id="noteUndo" hidden>Undo my changes</button>
+    <button type="button" class="danger" id="noteDelete"></button>
+  </form>
 </main>
 
 
@@ -182,19 +214,6 @@
   <b>Exercises</b><div id="planRows"></div><button type="button" id="planAdd">Add exercise</button>
   <p id="planMsg" role="status"></p>
   <button class="primary">Save changes</button><button type="button" class="danger" id="planDelete">Remove this day</button><button type="button" id="planClose">Cancel</button>
-</form></dialog>
-<dialog id="read"><h2 id="readDay" tabindex="-1" autofocus></h2><p id="readBook"></p>
-  <h3>What I learned</h3><div id="readText"></div><h3>My takeaway</h3><div id="readTake"></div>
-  <div class="pair"><button id="readPrev">‹ Earlier</button><button id="readNext">Later ›</button></div>
-  <button id="readEdit">Edit note</button><button class="primary" id="readClose">Close</button></dialog>
-<dialog id="note"><form id="noteForm" novalidate>
-  <h2 id="noteHead" tabindex="-1" autofocus></h2>
-  <label for="noteDay">Day</label><input id="noteDay" type="date">
-  <label for="noteBook">Book</label><input id="noteBook" maxlength="60" list="noteBooks" autocomplete="off"><datalist id="noteBooks"></datalist>
-  <label for="noteText">What I learned</label><textarea id="noteText" rows="4" maxlength="1000"></textarea>
-  <label for="noteTake">My takeaway</label><textarea id="noteTake" rows="2" maxlength="200"></textarea>
-  <p id="noteMsg" role="status"></p>
-  <button class="primary">Save note</button><button type="button" class="danger" id="noteDelete">Delete note</button><button type="button" id="noteSkip"></button>
 </form></dialog>
 <dialog id="party"><div id="sparks" aria-hidden="true"></div><div id="partyBadge"></div><h2 id="partyTitle"></h2><p id="partyText"></p>
   <button class="primary" id="partyShare">Share milestone</button><button id="partyClose">Close</button></dialog>

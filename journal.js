@@ -25,7 +25,7 @@ function showTab(t) {
   $('share').hidden = t !== 'today';
   renderJournal(); scrollTo(0, 0);
 }
-$('tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { rollover(); noteBook = null; showTab(b.dataset.tab); } };
+$('tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { rollover(); noteBook = null; noteScreen = 'list'; showTab(b.dataset.tab); } };
 
 // ---- Gym ----
 // gymDay (in app.js) is the date being logged. Everything on the page is for that date.
@@ -42,7 +42,52 @@ function suggestedPlan() { // today's if started, otherwise the one after the la
   const i = all.findIndex(p => p.id === last.plan);
   return last.day === today ? last.plan : all[(i + 1) % all.length].id;
 }
+// ---- The week at a glance ----
+let weekMon = null, weekDay = null, weekMode = 'days'; // null means this week, and the latest day logged
+const totalKg = l => l.reduce((n, x) => n + x.sets.reduce((m, [kg, reps]) => m + kg * reps, 0), 0);
+function renderWeek() {
+  const now = mondayOf(today), mon = weekMon || now, end = addDays(mon, 6), all = lifts(), current = mon === now;
+  const week = all.filter(l => l.day >= mon && l.day <= end), before = all.filter(l => l.day >= addDays(mon, -7) && l.day < mon);
+  $('weekTitle').textContent = current ? 'This week' : mon === addDays(now, -7) ? 'Last week' : 'Week';
+  $('weekDates').textContent = `${shortDay(mon)} to ${shortDay(end)}`;
+  $('weekNext').disabled = current; $('weekPrev').disabled = mon <= mondayOf(all[0]?.day || today);
+  $('versusBtn').textContent = current ? 'Against last week' : 'Against week before';
+  for (const b of $('weekMode').children) b.setAttribute('aria-pressed', b.dataset.mode === weekMode);
+  $('weekDays').hidden = weekMode !== 'days'; $('weekVersus').hidden = weekMode === 'days';
+  if (weekMode === 'days') {
+    const days = WEEK.map((name, i) => { const d = addDays(mon, i), l = week.filter(x => x.day === d); return { d, name, l, kg: totalKg(l) }; });
+    const pick = days.find(x => x.d === weekDay) || days.findLast(x => x.l.length) || days.find(x => x.d === today) || days[0], max = Math.max(1, ...days.map(x => x.kg));
+    $('bars').innerHTML = days.map(x => `<button data-d="${x.d}" class="${x.l.length ? '' : 'none'}" aria-pressed="${x === pick}" aria-label="${fmt(x.d)}, ${x.l.length ? `${plural(x.l.length, 'exercise')}, ${Math.round(x.kg)} kg in total` : 'nothing logged'}"${x.d > today ? ' disabled' : ''}>
+      <small>${x.l.length ? x.kg ? Math.round(x.kg).toLocaleString('en-IN') : 'Done' : ''}</small><i style="height:${x.l.length ? Math.max(12, x.kg / max * 112) : 4}px"></i>${x.name}</button>`).join('');
+    $('bars').className = week.length ? '' : 'empty'; // no tall blank space in an empty week
+    const names = [...new Set(pick.l.map(x => state.plans[x.plan]?.name).filter(Boolean))].join(', ');
+    $('weekDay').textContent = fmt(pick.d) + (names ? `, ${names}` : '');
+    $('weekRows').innerHTML = pick.l.map(x => `<button class="ex" data-x="${x.ex}"><span><b>${esc(exName(x.ex))}</b><small>${setsText(x.sets)}</small></span><em>${kgText(topSet(x.sets)[0])}</em></button>`).join('')
+      || `<p>${pick.d === today ? 'Nothing logged today yet.' : 'Nothing logged on this day.'}</p>`;
+    $('weekEdit').textContent = pick.l.length ? 'Add or change this day' : 'Log this day'; $('weekEdit').dataset.d = pick.d;
+    $('weekNote').textContent = week.length ? 'Bars show the total kg lifted each day: weight × reps, all sets added up. The kg on the right is your heaviest set.' : '';
+    return;
+  }
+  const last = (l, ex) => { const s = l.filter(x => x.ex === ex).flatMap(x => x.sets); return s.length ? topSet(s) : null; };
+  const ids = [...new Set([...week, ...before].map(l => l.ex))]; // in the order they were done
+  $('weekVersus').innerHTML = ids.map(x => {
+    const a = last(before, x), b = last(week, x), ch = a && b && changeText([b], [a]), max = Math.max(a?.[0] || 0, b?.[0] || 0) || 1;
+    const bar = (s, c) => s ? `<span class="${c}"><i style="width:${Math.max(3, s[0] / max * 62)}%"></i>${kgText(s[0])} × ${s[1]}</span>` : '';
+    return `<div class="versus"><div><b>${esc(exName(x))}</b><em class="${ch?.up ? 'up' : ''}">${ch ? ch.text : b ? 'New this week' : current ? 'Not done yet' : 'Not done'}</em></div>${bar(a, 'old')}${bar(b, 'new')}</div>`;
+  }).join('');
+  const which = current ? ['last week', 'this week'] : ['the week before', 'this one'];
+  $('weekNote').textContent = ids.length ? `Heaviest set of each exercise. Grey is ${which[0]}, yellow is ${which[1]}.` : 'Nothing logged in these two weeks.';
+}
+const moveWeek = n => { weekMon = addDays(weekMon || mondayOf(today), 7 * n); if (weekMon >= mondayOf(today)) weekMon = null; weekDay = null; renderWeek(); };
+$('weekPrev').onclick = () => moveWeek(-1);
+$('weekNext').onclick = () => moveWeek(1);
+$('weekMode').onclick = e => { const b = e.target.closest('[data-mode]'); if (b) { weekMode = b.dataset.mode; renderWeek(); } };
+$('bars').onclick = e => { const b = e.target.closest('[data-d]'); if (b) { weekDay = b.dataset.d; renderWeek(); } };
+$('weekRows').onclick = e => { const b = e.target.closest('[data-x]'); if (b) openChart(b.dataset.x); };
+$('weekEdit').onclick = e => { goToDay(e.currentTarget.dataset.d); $('logHead').scrollIntoView({ behavior: 'smooth' }); };
+
 function renderGym() {
+  renderWeek();
   const all = plans();
   if (!all.some(p => p.id === planId)) planId = suggestedPlan();
   $('plans').innerHTML = all.map(p => `<button data-p="${p.id}" aria-pressed="${p.id === planId}">${esc(p.name)}</button>`).join('')
@@ -84,7 +129,7 @@ $('dayPrev').onclick = () => goToDay(addDays(gymDay, -1));
 $('dayNext').onclick = () => { if (gymDay < today) goToDay(addDays(gymDay, 1)); };
 $('dayPick').onclick = e => { try { e.target.showPicker?.(); } catch {} };
 $('dayPick').onchange = e => { const d = e.target.value; if (isDay(d) && d <= today && d >= '2020') goToDay(d); else renderGym(); };
-$('workouts').onclick = e => { const b = e.target.closest('[data-d]'); if (b) { goToDay(b.dataset.d); scrollTo({ top: 0, behavior: 'smooth' }); } };
+$('workouts').onclick = e => { const b = e.target.closest('[data-d]'); if (b) { goToDay(b.dataset.d); $('logHead').scrollIntoView({ behavior: 'smooth' }); } };
 $('finish').onclick = () => { if (rollover()) return; const h = gymHabit(); showTab('today'); if (h && !state.log[gymDay]?.includes(h.id) && result.days[gymDay]) toggle(gymDay, h.id); };
 
 // Logging one exercise. `log.sets` holds what is typed, as text.
@@ -136,6 +181,7 @@ $('liftForm').onsubmit = e => {
   const plan = state.plans[planId], now = Date.now();
   state.lifts[`${log.day}_${ex}`] = { day: log.day, ex, plan: state.lifts[`${log.day}_${ex}`]?.plan || planId, sets, at: now };
   if (!plan.list.includes(ex) && log.day === gymDay && plan.list.length < LIMITS.perPlan) { plan.list.push(ex); plan.at = now; }
+  weekMon = mondayOf(log.day) === mondayOf(today) ? null : mondayOf(log.day); weekDay = log.day; // show what was just saved
   draft.set('lift'); save(); render(); $('lift').close();
   $('sayNote').textContent = `Saved ${exName(ex)} for ${fmt(log.day)}: ${setsText(sets)}.`;
 };
@@ -246,7 +292,7 @@ $('planDelete').onclick = e => {
 };
 
 // ---- Reading notes ----
-let noteMonth = today.slice(0, 7), noteId = null, noteDay = today, noteMode = 'books', noteBook = null, reading = null;
+let noteMonth = today.slice(0, 7), noteId = null, noteMode = 'books', noteBook = null, reading = null, noteScreen = 'list';
 const notes = () => Object.entries(state.notes).filter(([, n]) => !n.gone).map(([id, n]) => ({ id, ...n })).sort((a, b) => a.day !== b.day ? (a.day < b.day ? 1 : -1) : b.id < a.id ? -1 : 1);
 const bookKey = n => tidy(n.book).toLowerCase(); // so "atomic habits" and "Atomic Habits" are one book
 const inBook = key => notes().filter(n => bookKey(n) === key);
@@ -260,12 +306,22 @@ const noteRow = (n, withBook) => `<button class="note" data-n="${n.id}"><small>$
 function renderNotes() {
   const book = noteBook !== null && inBook(noteBook);
   if (book && !book.length) noteBook = null;
-  $('shelf').hidden = noteBook !== null; $('book').hidden = noteBook === null;
+  const list = noteScreen === 'list';
+  $('read').hidden = noteScreen !== 'read'; $('write').hidden = noteScreen !== 'write';
+  $('shelf').hidden = !list || noteBook !== null; $('book').hidden = !list || noteBook === null;
+  if (!list) return;
   if (noteBook !== null) {
     $('bookTitle').textContent = bookTitle(book); $('bookSub').textContent = `${dayCount(book)} of notes, ${span(book)}`;
     let month = '';
     $('bookRows').innerHTML = book.map(n => { const m = n.day.slice(0, 7), head = m !== month ? `<h3>${monthTitle(m)}</h3>` : ''; month = m; return head + noteRow(n); }).join('');
     return;
+  }
+  const d = draft.get('note'), latest = notes()[0];
+  $('unfinished').hidden = !d; if (d) $('unfinishedText').textContent = `${d.book ? `${tidy(d.book)}: ` : ''}${tidy(d.take || d.text).slice(0, 70)}`;
+  $('nowReading').hidden = !latest?.book || !!$('noteFind').value.trim(); $('noteAdd').hidden = !!latest?.book;
+  if (latest?.book) { // the last book written about
+    const l = inBook(bookKey(latest)); $('nowTitle').textContent = bookTitle(l); $('nowSub').textContent = `${dayCount(l)}, ${span(l)}`;
+    $('nowTake').textContent = latest.take || latest.text; $('nowAdd').textContent = latest.day === today ? 'Add another' : 'Add note';
   }
   const q = tidy($('noteFind').value).toLowerCase(), all = notes(), books = !q && noteMode === 'books';
   for (const b of $('noteMode').children) b.setAttribute('aria-pressed', b.dataset.mode === noteMode);
@@ -289,8 +345,9 @@ $('noteNext').onclick = () => { noteMonth = monthsFrom(noteMonth, 1); renderNote
 $('noteRows').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.n) return openRead(b.dataset.n);
-  noteBook = b.dataset.b; $('bookEdit').open = false; $('bookName').value = bookName(inBook(noteBook)); renderNotes(); scrollTo(0, 0);
+  openBook(b.dataset.b);
 };
+function openBook(key) { noteBook = key; $('bookEdit').open = false; $('bookName').value = bookName(inBook(key)); showScreen('list'); }
 $('bookBack').onclick = () => { noteBook = null; renderNotes(); scrollTo(0, 0); };
 $('bookRows').onclick = e => { const b = e.target.closest('[data-n]'); if (b) openRead(b.dataset.n); };
 $('bookForm').onsubmit = e => {
@@ -298,49 +355,85 @@ $('bookForm').onsubmit = e => {
   for (const n of inBook(noteBook)) Object.assign(state.notes[n.id], { book: name, at: Date.now() });
   noteBook = name.toLowerCase(); $('bookEdit').open = false; save(); render(); scrollTo(0, 0);
 };
+const showScreen = s => { noteScreen = s; document.body.classList.toggle('writing', s === 'write'); renderNotes(); scrollTo(0, 0); };
 // Reading one day. Earlier and Later move through the same book.
 function openRead(id) {
   reading = id; const n = state.notes[id], list = inBook(bookKey(n)), i = list.findIndex(x => x.id === id);
-  $('readDay').textContent = fmt(n.day, { weekday: 'long', day: 'numeric', month: 'long' }); $('readBook').textContent = bookTitle(list);
-  $('readText').textContent = n.text || 'Nothing written.'; $('readTake').textContent = n.take || 'Nothing written.';
+  $('readDay').textContent = fmt(n.day, { weekday: 'long', day: 'numeric', month: 'long' });
+  $('readBack').textContent = `‹ ${noteBook !== null ? bookTitle(list) : 'Reading notes'}`;
+  const points = n.text.split('\n').map(x => x.replace(/^\s*[-•*]\s*/, '').trim()).filter(Boolean);
+  $('readText').innerHTML = points.length > 1 ? `<ul>${points.map(p => `<li>${esc(p)}</li>`).join('')}</ul>` : esc(points[0] || 'Nothing written.');
+  $('takeBox').hidden = !n.take; $('readTake').textContent = n.take;
   $('readPrev').disabled = i >= list.length - 1; $('readNext').disabled = i <= 0;
   $('readPrev').onclick = () => openRead(list[i + 1].id); $('readNext').onclick = () => openRead(list[i - 1].id);
-  if (!$('read').open) $('read').showModal(); $('read').scrollTop = 0;
+  showScreen('read');
 }
-$('readClose').onclick = () => $('read').close();
-$('readEdit').onclick = () => { $('read').close(); openNote(reading); };
+$('readBack').onclick = () => showScreen('list');
+$('readEdit').onclick = () => openNote(reading);
+
+// The page for writing a note. What is typed is kept until it is saved, even if the phone closes the app.
+let writeFrom = null;
+const draftKey = () => noteId ? `note-${noteId}` : 'note';
+const typed = () => ({ day: $('noteDay').value, book: $('noteBook').value, text: $('noteText').value, take: $('noteTake').value });
 function openNote(id, day = today, book) {
-  const d = !id && draft.get('note'), n = id ? state.notes[id] : d && d.day === day ? d : { book: book ?? notes()[0]?.book ?? '', text: '', take: '' };
-  noteId = id; noteDay = id ? n.day : day;
+  noteId = id; writeFrom = { tab, y: scrollY, screen: noteScreen };
+  const d = draft.get(draftKey()), n = d || (id ? state.notes[id] : { day, book: book ?? (notes()[0] ? bookName(inBook(bookKey(notes()[0]))) : ''), text: '', take: '' });
   $('noteHead').textContent = id ? 'Edit note' : 'What did you learn?';
-  $('noteDay').value = noteDay; $('noteDay').max = today;
+  $('noteDay').value = isDay(n.day) ? n.day : day; $('noteDay').max = today;
   $('noteBook').value = n.book; $('noteText').value = n.text; $('noteTake').value = n.take;
-  $('noteMsg').textContent = id ? '' : 'You can speak it: tap the mic on your keyboard.';
-  $('noteSkip').textContent = id ? 'Close' : 'Skip'; $('noteDelete').hidden = !id; resetTap($('noteDelete'), 'Delete note');
-  $('noteBooks').innerHTML = [...new Set(notes().map(x => x.book).filter(Boolean))].slice(0, 20).map(b => `<option value="${esc(b)}">`).join('');
-  $('note').showModal(); $('note').scrollTop = 0;
+  $('noteMsg').textContent = d ? 'Picked up where you left off.' : '';
+  drawBooks(); drawDelete(); $('noteUndo').hidden = !noteId || !d;
+  if (tab !== 'notes') { noteScreen = 'write'; showTab('notes'); }
+  showScreen('write'); growNote(); $('noteHead').focus({ preventScroll: true });
 }
-$('noteAdd').onclick = () => { rollover(); openNote(null); };
-$('bookAdd').onclick = () => { rollover(); openNote(null, today, bookName(inBook(noteBook))); };
-$('noteForm').oninput = () => { if (!noteId) draft.set('note', { day: noteDay, book: $('noteBook').value, text: $('noteText').value, take: $('noteTake').value }); };
-$('noteSkip').onclick = () => { if (!noteId) draft.set('note'); $('note').close(); };
-$('noteForm').onsubmit = e => {
-  e.preventDefault();
-  const day = $('noteDay').value; if (!isDay(day) || day > today || day < '2020') { $('noteMsg').textContent = 'Pick today or an earlier day.'; return; }
-  noteDay = day;
-  const text = $('noteText').value.trim(), take = tidy($('noteTake').value), book = tidy($('noteBook').value);
-  if (!text && !take) { $('noteMsg').textContent = 'Write what you learned or your takeaway first.'; return; }
-  state.notes[noteId || newId('n')] = { day: noteDay, book, text, take, gone: false, at: Date.now() };
-  if (!noteId) { draft.set('note'); noteMonth = noteDay.slice(0, 7); }
-  save(); render(); $('note').close();
+const drawDelete = () => { $('noteDelete').hidden = !noteId && !draft.get('note'); resetTap($('noteDelete'), noteId ? 'Delete note' : 'Discard this note'); };
+function drawBooks(asNew) { // pick a saved book, or type a new one
+  const names = [...new Set(notes().map(bookKey).filter(Boolean))].map(k => bookName(inBook(k))), now = tidy($('noteBook').value).toLowerCase();
+  const known = !asNew && names.some(b => b.toLowerCase() === now);
+  $('bookPick').innerHTML = names.length ? names.map(b => `<button type="button" data-b="${esc(b)}" aria-pressed="${known && b.toLowerCase() === now}">${esc(b)}</button>`).join('') + `<button type="button" data-b="" aria-pressed="${!known}">+ New book</button>` : '';
+  $('newBook').hidden = known;
+}
+$('bookPick').onclick = e => {
+  const b = e.target.closest('[data-b]'); if (!b) return;
+  $('noteBook').value = b.dataset.b; drawBooks(!b.dataset.b); if (!b.dataset.b) $('noteBook').focus(); keepNote();
 };
-$('noteDelete').onclick = e => twoTap(e.currentTarget, 'Tap again to delete', () => {
-  state.notes[noteId] = { day: noteDay, book: '', text: '', take: '', gone: true, at: Date.now() }; save(); render(); $('note').close();
+const keepNote = () => {
+  const v = typed(), old = noteId && state.notes[noteId];
+  const worth = old ? ['day', 'book', 'text', 'take'].some(f => v[f] !== old[f]) : v.text.trim() || v.take.trim();
+  draft.set(draftKey(), worth ? v : null); if (!noteId) $('noteDelete').hidden = !worth; $('noteUndo').hidden = !noteId || !worth;
+};
+$('noteUndo').onclick = () => { draft.set(draftKey()); leaveNote(false); };
+// Boxes grow with the text. Newer browsers do this in CSS.
+const growNote = () => { if (CSS.supports('field-sizing', 'content')) return; for (const x of [$('noteText'), $('noteTake')]) { const y = scrollY; x.style.height = 'auto'; x.style.height = `${x.scrollHeight + 4}px`; scrollTo(0, y); } };
+$('write').oninput = () => { growNote(); keepNote(); };
+function leaveNote(saved) {
+  const from = writeFrom || { tab: 'notes', y: 0, screen: 'list' };
+  document.activeElement?.blur();
+  if (from.tab !== 'notes') { noteScreen = 'list'; document.body.classList.remove('writing'); showTab(from.tab); scrollTo(0, from.y); return; }
+  if (saved && from.screen === 'read' && !state.notes[noteId]?.gone) openRead(noteId); else if (from.screen === 'read' && noteId && !state.notes[noteId]?.gone) openRead(noteId); else showScreen('list');
+}
+$('writeBack').onclick = () => leaveNote(false);
+$('noteAdd').onclick = $('unfinished').onclick = () => { rollover(); openNote(null); };
+$('nowAdd').onclick = () => { rollover(); openNote(null); };
+$('nowOpen').onclick = () => openBook(bookKey(notes()[0]));
+$('bookAdd').onclick = () => { rollover(); openNote(null, today, bookName(inBook(noteBook))); };
+$('write').onsubmit = e => {
+  e.preventDefault(); const v = typed(), say = m => { $('noteMsg').textContent = m; scrollTo({ top: 0, behavior: 'smooth' }); };
+  if (!isDay(v.day) || v.day > today || v.day < '2020') return say('Pick today or an earlier day.');
+  const text = v.text.trim(), take = v.take.trim(), list = inBook(tidy(v.book).toLowerCase()), book = tidy(v.book) && list.length ? bookName(list) : tidy(v.book);
+  if (!text && !take) return say('Write what you learned or your takeaway first.');
+  state.notes[noteId || newId('n')] = { day: v.day, book, text, take, gone: false, at: Date.now() };
+  draft.set(draftKey()); noteMonth = v.day.slice(0, 7); save(); render(); leaveNote(true);
+};
+$('noteDelete').onclick = e => twoTap(e.currentTarget, noteId ? 'Tap again to delete' : 'Tap again to discard', () => {
+  draft.set(draftKey());
+  if (noteId) { state.notes[noteId] = { day: state.notes[noteId].day, book: '', text: '', take: '', gone: true, at: Date.now() }; save(); render(); }
+  leaveNote(false);
 });
 // Called by toggle() when something is ticked. Waits for a milestone popup to close first.
 function afterTick(day, id, celebrating) {
   if (!isReading(id) || notes().some(n => n.day === day)) return;
-  const open = () => { if (!document.querySelector('dialog[open]:not(#sheet)') && state.log[day]?.includes(id)) openNote(null, day); };
+  const open = () => { if (!document.querySelector('dialog[open]:not(#sheet)') && state.log[day]?.includes(id)) { $('sheet').close(); openNote(null, day); } };
   if (celebrating) $('party').addEventListener('close', open, { once: true }); else setTimeout(open, 450);
 }
 function renderJournal() { if (tab === 'gym') renderGym(); if (tab === 'notes') renderNotes(); }

@@ -6,8 +6,9 @@
   --bg:#000;--ink:#fff;--soft:#b3b0ab;--field:#191715;--line:#3a3632;--head:#ff4a3d;--blue:#6ea0ff;--teal:#2fcdb4;--btn:#ffc72c;--btnink:#000}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-html{-webkit-text-size-adjust:100%;scroll-padding-top:calc(16px + env(safe-area-inset-top));background:var(--bg)}
-body{margin:0;color:var(--ink);font:17px/1.45 Hind,system-ui,sans-serif;overflow-x:clip}
+html{-webkit-text-size-adjust:100%;scroll-padding-top:calc(16px + env(safe-area-inset-top));background:var(--bg);min-height:calc(100% + env(safe-area-inset-top))}
+/* iPhone home screen apps lift fixed bars when a page is shorter than the screen, so no page ever is. */
+body{min-height:calc(100vh + env(safe-area-inset-top) + 1px);margin:0;color:var(--ink);font:17px/1.45 Hind,system-ui,sans-serif;overflow-x:clip}
 h1,h2,p{margin:0}
 h1,h2,#count{font-family:Bowlby,Hind,sans-serif;font-weight:400;line-height:1.15}
 h2{font-size:21px}
@@ -167,10 +168,27 @@ dialog form{margin:0}dialog form button{margin-top:4px}
 #dayBar b{font-size:18px;font-weight:600}#dayBar small{font-size:14px;color:var(--soft)}
 #dayBar input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}#dayBar label:focus-within{outline:3px solid var(--blue);outline-offset:3px}
 .view h3,#read h3{margin:22px 0 0;font-size:17px;font-weight:600}
-#noteMode{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 14px}#noteMode button{border-color:var(--line)}#noteMode [aria-pressed=true]{background:var(--yellow);border-color:var(--yellow);color:#000}
-#bookBack{border:0;padding:0;color:var(--yellow)}#book h1{margin:6px 0 4px;overflow-wrap:anywhere}#bookEdit{margin-top:24px;color:var(--soft)}#bookEdit summary{min-height:46px;display:flex;align-items:center;cursor:pointer;text-decoration:underline}#bookEdit label{color:var(--ink)}
-#read button{width:100%;margin-top:10px}#readBook{color:var(--yellow);margin:2px 0 0}#readText,#readTake{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5;margin-top:4px}#read .pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:22px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 14px}.two button{border-color:var(--line);padding-inline:6px}.two [aria-pressed=true]{background:var(--yellow);border-color:var(--yellow);color:#000}
+.back{border:0;padding:0;color:var(--yellow)}#book h1{margin:6px 0 4px;overflow-wrap:anywhere}#bookEdit{margin-top:24px;color:var(--soft)}#bookEdit summary{min-height:46px;display:flex;align-items:center;cursor:pointer;text-decoration:underline}#bookEdit label{color:var(--ink)}
+#read h1,#write h1{margin:8px 0 4px;font-size:clamp(19px,6.2vw,26px)}#read h1:focus,#write h1:focus{outline:0}
+#readText,#readTake{white-space:pre-wrap;overflow-wrap:anywhere;font-size:18px;line-height:1.5;margin-top:6px}#readText ul{margin:0;padding-left:20px;white-space:normal}#readText li{margin-bottom:8px}#readText li::marker{color:var(--yellow)}
+#takeBox{background:var(--yellow);color:#000;border-radius:12px;padding:16px;margin:24px 0}#takeBox h3{margin:0}
+#write{margin:0;padding-bottom:30px}#write .head2 .primary{min-width:90px}#write>label,#write legend,#newBook label{font-weight:600;padding:0;margin-top:10px}#write fieldset{border:0;padding:0;margin:4px 0}#write textarea{field-sizing:content;min-height:96px;resize:none}#write #noteText{min-height:210px}#noteMsg{color:var(--yellow)!important}#noteMsg:empty{display:none}
+#bookPick{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px}#bookPick:empty{display:none}#bookPick button{border-color:var(--line);max-width:100%;overflow-wrap:anywhere;text-align:left}#bookPick [aria-pressed=true]{background:var(--yellow);border-color:var(--yellow);color:#000}
+body.writing #tabs{display:none}
+#nowReading{background:var(--field);margin:16px -20px 20px;padding:18px 20px 8px}#nowReading small{color:var(--yellow);font-size:15px;font-weight:600}#nowReading h2{overflow-wrap:anywhere}#nowReading p{margin-top:4px}#nowTake{color:var(--ink)!important;font-size:18px;margin-top:10px!important;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}#nowReading .two{margin-top:14px}
+#unfinished{display:block;width:100%;text-align:left;margin-top:16px;border-color:var(--yellow)}#unfinished b{display:block;font-weight:600}#unfinished small{font-size:15px;font-weight:400;color:var(--soft)}
 #chartBig{font:400 38px/1.1 Bowlby,sans-serif;color:var(--yellow);margin-top:14px}
 #chartPic svg{width:100%;display:block;margin:10px 0}#chartPic text{fill:var(--soft);font:13px Hind,sans-serif}.grid{stroke:var(--line)}.line{fill:none;stroke:var(--yellow);stroke-width:3;stroke-linejoin:round}#chartPic circle{fill:var(--yellow)}
 #chart .monthbar h2{font-size:17px}
+#week{margin:6px 0 34px}#week .monthbar div{text-align:center}#week .monthbar small{font-size:15px;color:var(--soft)}
+#bars{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:10px}
+#bars button{border:0;border-radius:6px;padding:0;min-height:0;display:grid;grid-template-rows:18px 112px auto;gap:5px;font-size:15px;font-weight:400;line-height:1.2}
+#bars.empty button{grid-template-rows:0 6px auto}
+#bars small{font-size:13px;color:var(--soft);white-space:nowrap}#bars i{align-self:end;background:#6b5518;border-radius:6px 6px 0 0}#bars .none i{background:var(--line)}
+#bars [aria-pressed=true]{font-weight:600;color:var(--yellow)}#bars [aria-pressed=true] small{color:var(--ink)}#bars [aria-pressed=true]:not(.none) i{background:var(--yellow)}
+#weekRows .ex em{font-size:18px;color:var(--yellow)}#weekEdit{width:100%;margin-top:14px}#weekNote{font-size:15px;margin-top:12px}
+.versus{border-bottom:2px solid var(--line);padding:11px 0 12px}.versus div{display:flex;justify-content:space-between;gap:12px;font-weight:600}.versus b{font-weight:600;overflow-wrap:anywhere}.versus em{flex:none;font-style:normal;color:var(--soft)}.versus em.up{color:var(--yellow)}
+.versus span{display:flex;align-items:center;gap:8px;height:20px;font-size:14px;white-space:nowrap}.versus i{height:11px;border-radius:0 5px 5px 0;background:var(--yellow);flex:none}.versus .old{color:var(--soft);margin-top:4px}.versus .old i{background:#6a635b}
+#logHead{margin-top:8px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
