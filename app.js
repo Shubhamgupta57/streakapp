@@ -40,6 +40,7 @@ function store() {
 // Call after every change the person makes; store() alone is for merged data.
 function save(...days) { for (const d of days) state.at[d] = Date.now(); store(); Cloud.changed(); }
 
+let gymDay = todayKey(); // the date open on the Gym page
 let today = todayKey(), view = today.slice(0, 7), sheetDay = null, result;
 
 // Calendar icons, all drawn in a 24 by 24 box.
@@ -380,6 +381,7 @@ $('askNo').onclick = () => $('ask').close();
 function rollover() {
   if (todayKey() === today) return false;
   if (view === today.slice(0, 7)) view = todayKey().slice(0, 7);
+  if (gymDay === today) gymDay = todayKey();
   today = todayKey(); $('sheet').close(); $('hol').close(); render(); return true;
 }
 const tick = () => { if (!rollover()) renderStatus(); };

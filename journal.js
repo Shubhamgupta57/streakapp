@@ -1,4 +1,4 @@
-// The menu, gym record and reading notes. Uses the state, save() and render() from app.js.
+// The bottom bar, gym record and reading notes. Uses the state, save() and render() from app.js.
 const newId = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const exName = id => state.exercises[id]?.name || 'Exercise';
 const findHabit = (id, re) => listFor(today).find(h => h.id === id) || listFor(today).find(h => re.test(h.name));
@@ -16,20 +16,22 @@ function twoTap(btn, label, run) { // destructive buttons need a second tap
 }
 const resetTap = (btn, label) => { btn.classList.remove('sure'); btn.textContent = label; };
 
-// ---- Menu ----
+// ---- Bottom bar ----
 let tab = 'today';
 function showTab(t) {
   tab = t;
   for (const b of $('tabs').children) b.setAttribute('aria-current', b.dataset.tab === t ? 'page' : 'false');
   for (const v of ['today', 'gym', 'notes']) $(`view-${v}`).hidden = v !== t;
+  $('share').hidden = t !== 'today';
   renderJournal(); scrollTo(0, 0);
 }
-$('menuBtn').onclick = () => $('menu').showModal();
-$('menu').onclick = e => { if (e.target === $('menu')) $('menu').close(); }; // tapping outside
-$('tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { $('menu').close(); rollover(); showTab(b.dataset.tab); } };
+$('tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { rollover(); noteBook = null; showTab(b.dataset.tab); } };
 
 // ---- Gym ----
+// gymDay (in app.js) is the date being logged. Everything on the page is for that date.
 let planId = null, gymMonth = today.slice(0, 7);
+const planOn = day => lifts().filter(l => l.day === day && state.plans[l.plan] && !state.plans[l.plan].gone).at(-1)?.plan;
+function goToDay(d) { gymDay = d; gymMonth = d.slice(0, 7); planId = planOn(d) || planId; $('sayNote').textContent = ''; renderGym(); }
 const plans = () => Object.entries(state.plans).filter(([, p]) => !p.gone).map(([id, p]) => ({ id, ...p })).sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : 1));
 const lifts = () => Object.values(state.lifts).filter(l => l.sets.length && l.day <= today).sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : 0);
 const liftOn = (ex, day) => { const l = state.lifts[`${day}_${ex}`]; return l?.sets.length ? l : null; };
@@ -45,32 +47,45 @@ function renderGym() {
   if (!all.some(p => p.id === planId)) planId = suggestedPlan();
   $('plans').innerHTML = all.map(p => `<button data-p="${p.id}" aria-pressed="${p.id === planId}">${esc(p.name)}</button>`).join('')
     + (all.length < LIMITS.plans ? '<button data-p="" aria-label="Add a day">+</button>' : '');
+  const isToday = gymDay === today;
+  $('dayText').textContent = fmt(gymDay, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
+  $('daySub').textContent = isToday ? 'Today. Tap to change' : gymDay === addDays(today, -1) ? 'Yesterday. Tap to change' : 'Tap to change';
+  $('dayPick').value = gymDay; $('dayPick').max = today; $('dayNext').disabled = isToday;
   const plan = state.plans[planId];
   $('planTitle').textContent = plan.name;
   $('exercises').innerHTML = plan.list.filter(x => state.exercises[x]).map(x => {
-    const now = liftOn(x, today), last = lastLift(x, today), ch = now && last && changeText(now.sets, last.sets);
-    return `<button class="ex" data-x="${x}"><span><b>${esc(exName(x))}</b><small>${last ? `Last time ${setsText(last.sets)}` : 'Not logged before'}</small>${now ? `<small class="now">Today ${setsText(now.sets)}</small>` : ''}</span>
+    const now = liftOn(x, gymDay), last = lastLift(x, gymDay), ch = now && last && changeText(now.sets, last.sets);
+    return `<button class="ex" data-x="${x}"><span><b>${esc(exName(x))}</b><small>${last ? `Last time ${setsText(last.sets)}` : 'Not logged before'}</small>${now ? `<small class="now">${isToday ? 'Today' : fmt(gymDay, { day: 'numeric', month: 'short' })} ${setsText(now.sets)}</small>` : ''}</span>
       <em class="${ch?.up ? 'up' : ''}">${ch ? ch.text : now ? 'Logged' : 'Log'}</em></button>`;
   }).join('') || '<p>No exercises yet. Say or type one above, or use Edit day.</p>';
-  const h = gymHabit(), any = lifts().some(l => l.day === today), ticked = h && result.days[today].done.includes(h.id);
-  $('finish').hidden = !h || !any || ticked;
+  // The dashboard only lets today and yesterday be ticked, so the same goes here.
+  const h = gymHabit(), any = lifts().some(l => l.day === gymDay), ticked = h && state.log[gymDay]?.includes(h.id), open = gymDay >= addDays(today, -1);
+  $('finish').hidden = !h || !any || ticked || !open;
   if (h) $('finish').textContent = `Finish workout and tick “${h.name}”`;
-  $('finishNote').textContent = ticked && any ? `“${h.name}” is ticked for today.` : '';
+  $('finishNote').textContent = !h || !any ? '' : ticked ? `“${h.name}” is ticked for this day.` : open ? '' : 'Saved in your record. Days before yesterday can’t be ticked for the streak.';
 
   const inMonth = lifts().filter(l => l.day.startsWith(gymMonth)), ids = [...new Set(inMonth.map(l => l.ex))].sort((a, b) => exName(a).localeCompare(exName(b)));
   $('gymMonth').textContent = monthTitle(gymMonth);
   $('gymNext').disabled = gymMonth >= today.slice(0, 7);
   $('gymPrev').disabled = gymMonth <= (lifts()[0]?.day || today).slice(0, 7);
   const days = new Set(inMonth.map(l => l.day)).size;
-  $('gymCount').textContent = days ? `${plural(days, 'workout')}. Tap an exercise for its chart.` : 'Nothing logged this month yet.';
+  $('gymCount').textContent = days ? `${plural(days, 'workout')}. Tap one to open that day.` : 'Nothing logged this month yet.';
+  $('workouts').innerHTML = [...new Set(inMonth.map(l => l.day))].reverse().map(d => { const l = inMonth.filter(x => x.day === d), names = [...new Set(l.map(x => state.plans[x.plan]?.name).filter(Boolean))];
+    return `<button class="ex" data-d="${d}"><span><b>${fmt(d)}</b><small>${esc(names.join(', '))}${names.length ? ', ' : ''}${plural(l.length, 'exercise')}</small></span><em>${d === gymDay ? 'Open' : '›'}</em></button>`; }).join('');
+  $('progressHead').hidden = !ids.length;
   $('progress').innerHTML = ids.map(x => { const l = inMonth.filter(i => i.ex === x), ch = l.length > 1 && changeText(l.at(-1).sets, l[0].sets), top = topSet(l.at(-1).sets);
     return `<button class="ex" data-x="${x}"><span><b>${esc(exName(x))}</b><small>Now ${kgText(top[0])} × ${top[1]}, logged ${plural(l.length, 'time')}</small></span><em class="${ch && ch.up ? 'up' : ''}">${ch ? ch.text : '›'}</em></button>`; }).join('');
 }
 $('plans').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; if (b.dataset.p) { planId = b.dataset.p; renderGym(); } else openPlan(null); };
 $('gymPrev').onclick = () => { gymMonth = monthsFrom(gymMonth, -1); renderGym(); };
 $('gymNext').onclick = () => { gymMonth = monthsFrom(gymMonth, 1); renderGym(); };
-$('exercises').onclick = e => { const b = e.target.closest('[data-x]'); if (b) { rollover(); openLift({ ex: b.dataset.x, day: today }); } };
-$('finish').onclick = () => { if (rollover()) return; const h = gymHabit(); showTab('today'); if (h && !result.days[today].done.includes(h.id)) toggle(today, h.id); };
+$('exercises').onclick = e => { const b = e.target.closest('[data-x]'); if (b) { rollover(); openLift({ ex: b.dataset.x, day: gymDay }); } };
+$('dayPrev').onclick = () => goToDay(addDays(gymDay, -1));
+$('dayNext').onclick = () => { if (gymDay < today) goToDay(addDays(gymDay, 1)); };
+$('dayPick').onclick = e => { try { e.target.showPicker?.(); } catch {} };
+$('dayPick').onchange = e => { const d = e.target.value; if (isDay(d) && d <= today && d >= '2020') goToDay(d); else renderGym(); };
+$('workouts').onclick = e => { const b = e.target.closest('[data-d]'); if (b) { goToDay(b.dataset.d); scrollTo({ top: 0, behavior: 'smooth' }); } };
+$('finish').onclick = () => { if (rollover()) return; const h = gymHabit(); showTab('today'); if (h && !state.log[gymDay]?.includes(h.id) && result.days[gymDay]) toggle(gymDay, h.id); };
 
 // Logging one exercise. `log.sets` holds what is typed, as text.
 let log = null;
@@ -83,7 +98,7 @@ function openLift({ ex, day, sets, heard, name }) {
   $('liftNameBox').hidden = !!ex; $('liftName').value = log.name;
   $('liftHeard').hidden = !(heard && ex && heard.toLowerCase() !== exName(ex).toLowerCase());
   $('liftHeardText').textContent = `Heard “${heard}”.`;
-  $('liftDay').value = day; $('liftDay').max = today;
+  $('liftDay').textContent = fmt(day, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   $('liftLast').textContent = last ? `Last time, ${fmt(last.day)}: ${setsText(last.sets)}` : ex ? 'First time logging this one.' : '';
   $('liftHint').textContent = sets ? 'Check the numbers, then save.' : !saved && !kept && last ? 'Filled in with last time’s numbers. Change what’s different.' : '';
   $('liftDelete').hidden = !saved; resetTap($('liftDelete'), 'Delete this entry'); $('liftChart').hidden = !ex || !lifts().some(l => l.ex === ex);
@@ -101,12 +116,6 @@ $('sets').oninput = e => { const { i, k } = e.target.dataset; log.sets[i][k] = e
 $('sets').onfocusin = e => e.target.select?.();
 $('sets').onclick = e => { const b = e.target.closest('[data-del]'); if (b) { log.sets.splice(+b.dataset.del, 1); drawSets(); keepLift(); } };
 $('addSet').onclick = () => { log.sets.push([...log.sets.at(-1)]); drawSets(); keepLift(); };
-$('liftDay').onchange = e => {
-  const d = e.target.value;
-  if (!isDay(d) || d > today) { e.target.value = log.day; $('liftHint').textContent = 'Pick today or an earlier day.'; return; }
-  // Keep what was spoken or typed for a new exercise; otherwise show that day's entry.
-  if (log.ex && liftOn(log.ex, d)) { draft.set('lift'); openLift({ ex: log.ex, day: d }); } else { log.day = d; keepLift(); }
-};
 $('liftNew').onclick = () => { const sets = log.sets.map(s => [...s]), heard = log.heard; openLift({ ex: null, day: log.day, name: heard, sets: [[null, null]] }); log.sets = sets; drawSets(); };
 $('liftForm').onsubmit = e => {
   e.preventDefault(); rollover();
@@ -126,9 +135,9 @@ $('liftForm').onsubmit = e => {
   }
   const plan = state.plans[planId], now = Date.now();
   state.lifts[`${log.day}_${ex}`] = { day: log.day, ex, plan: state.lifts[`${log.day}_${ex}`]?.plan || planId, sets, at: now };
-  if (!plan.list.includes(ex) && log.day === today && plan.list.length < LIMITS.perPlan) { plan.list.push(ex); plan.at = now; }
+  if (!plan.list.includes(ex) && log.day === gymDay && plan.list.length < LIMITS.perPlan) { plan.list.push(ex); plan.at = now; }
   draft.set('lift'); save(); render(); $('lift').close();
-  $('sayNote').textContent = `Saved ${exName(ex)}: ${setsText(sets)}.`;
+  $('sayNote').textContent = `Saved ${exName(ex)} for ${fmt(log.day)}: ${setsText(sets)}.`;
 };
 function exerciseFor(name) { // reuse one with the same name, or make it
   const same = Object.keys(state.exercises).find(x => exName(x).toLowerCase() === name.toLowerCase());
@@ -149,7 +158,7 @@ const say = text => {
   if (!p.name && !p.sets.length) { $('sayNote').textContent = 'Try “Squat, 60 kilos, 8 reps, 3 sets”.'; return; }
   if (!p.name) { $('sayNote').textContent = 'Start with the exercise name, like “Squat, 60 kilos, 8 reps”.'; return; }
   $('sayNote').textContent = ''; $('say').value = ''; $('say').blur();
-  openLift({ ex: p.match, day: today, heard: p.name, name: p.name, sets: p.sets.length ? p.sets : undefined });
+  openLift({ ex: p.match, day: gymDay, heard: p.name, name: p.name, sets: p.sets.length ? p.sets : undefined });
 };
 $('sayForm').onsubmit = e => { e.preventDefault(); rollover(); if (tidy($('say').value)) say($('say').value); else $('sayNote').textContent = 'Type or say an exercise first.'; };
 const Speech = self.SpeechRecognition || self.webkitSpeechRecognition;
@@ -237,23 +246,74 @@ $('planDelete').onclick = e => {
 };
 
 // ---- Reading notes ----
-let noteMonth = today.slice(0, 7), noteId = null, noteDay = today;
+let noteMonth = today.slice(0, 7), noteId = null, noteDay = today, noteMode = 'books', noteBook = null, reading = null;
 const notes = () => Object.entries(state.notes).filter(([, n]) => !n.gone).map(([id, n]) => ({ id, ...n })).sort((a, b) => a.day !== b.day ? (a.day < b.day ? 1 : -1) : b.id < a.id ? -1 : 1);
+const bookKey = n => tidy(n.book).toLowerCase(); // so "atomic habits" and "Atomic Habits" are one book
+const inBook = key => notes().filter(n => bookKey(n) === key);
+// The best-written spelling: most capitals, then the latest one used.
+const bookName = list => { const caps = s => (s.match(/[A-Z]/g) || []).length; return list.reduce((a, n) => caps(n.book) > caps(a) && n.book !== n.book.toUpperCase() ? tidy(n.book) : a, tidy(list[0].book)); };
+const bookTitle = list => bookName(list) || 'No book named';
+const dayCount = list => plural(new Set(list.map(n => n.day)).size, 'day');
+const shortDay = d => fmt(d, { day: 'numeric', month: 'short', ...(d.slice(0, 4) !== today.slice(0, 4) && { year: 'numeric' }) });
+const span = list => list[0].day === list.at(-1).day ? shortDay(list[0].day) : `${shortDay(list.at(-1).day)} to ${shortDay(list[0].day)}`;
+const noteRow = (n, withBook) => `<button class="note" data-n="${n.id}"><small>${fmt(n.day)}${withBook ? `<i>${esc(n.book)}</i>` : ''}</small><b>${esc(n.take || n.text)}</b>${n.take && n.text ? `<span>${esc(n.text)}</span>` : ''}</button>`;
 function renderNotes() {
-  const q = tidy($('noteFind').value).toLowerCase(), all = notes();
+  const book = noteBook !== null && inBook(noteBook);
+  if (book && !book.length) noteBook = null;
+  $('shelf').hidden = noteBook !== null; $('book').hidden = noteBook === null;
+  if (noteBook !== null) {
+    $('bookTitle').textContent = bookTitle(book); $('bookSub').textContent = `${dayCount(book)} of notes, ${span(book)}`;
+    let month = '';
+    $('bookRows').innerHTML = book.map(n => { const m = n.day.slice(0, 7), head = m !== month ? `<h3>${monthTitle(m)}</h3>` : ''; month = m; return head + noteRow(n); }).join('');
+    return;
+  }
+  const q = tidy($('noteFind').value).toLowerCase(), all = notes(), books = !q && noteMode === 'books';
+  for (const b of $('noteMode').children) b.setAttribute('aria-pressed', b.dataset.mode === noteMode);
+  $('noteMode').hidden = !!q; $('noteMonthBar').hidden = !!q || books;
+  if (books) {
+    const keys = [...new Set(all.map(bookKey))]; // most recently read first
+    $('noteCount').textContent = keys.length ? '' : 'No notes yet. Tick your reading, or tap Add note.';
+    $('noteRows').innerHTML = keys.map(k => { const l = inBook(k); return `<button class="ex" data-b="${esc(k)}"><span><b>${esc(bookTitle(l))}</b><small>${dayCount(l)}, ${span(l)}</small></span><em>›</em></button>`; }).join('');
+    return;
+  }
   const show = q ? all.filter(n => `${n.book} ${n.text} ${n.take}`.toLowerCase().includes(q)) : all.filter(n => n.day.startsWith(noteMonth));
-  $('noteMonthBar').hidden = !!q; $('noteMonth').textContent = monthTitle(noteMonth);
+  $('noteMonth').textContent = monthTitle(noteMonth);
   $('notePrev').disabled = noteMonth <= (all.at(-1)?.day || today).slice(0, 7); $('noteNext').disabled = noteMonth >= today.slice(0, 7);
-  $('noteCount').textContent = q ? `${plural(show.length, 'note')} found in all months.` : show.length ? plural(show.length, 'note') + '.' : 'No notes this month yet. Tick your reading, or tap Add note.';
-  $('noteRows').innerHTML = show.map(n => `<button class="note" data-n="${n.id}"><small>${fmt(n.day)}<i>${esc(n.book)}</i></small><b>${esc(n.take || n.text)}</b>${n.take && n.text ? `<span>${esc(n.text)}</span>` : ''}</button>`).join('');
+  $('noteCount').textContent = q ? `${plural(show.length, 'note')} found in all books.` : show.length ? plural(show.length, 'note') + '.' : 'No notes this month.';
+  $('noteRows').innerHTML = show.map(n => noteRow(n, true)).join('');
 }
 $('noteFind').oninput = renderNotes;
+$('noteMode').onclick = e => { const b = e.target.closest('[data-mode]'); if (b) { noteMode = b.dataset.mode; renderNotes(); } };
 $('notePrev').onclick = () => { noteMonth = monthsFrom(noteMonth, -1); renderNotes(); };
 $('noteNext').onclick = () => { noteMonth = monthsFrom(noteMonth, 1); renderNotes(); };
-function openNote(id, day = today) {
-  const d = !id && draft.get('note'), n = id ? state.notes[id] : d && d.day === day ? d : { book: notes()[0]?.book || '', text: '', take: '' };
+$('noteRows').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.n) return openRead(b.dataset.n);
+  noteBook = b.dataset.b; $('bookEdit').open = false; $('bookName').value = bookName(inBook(noteBook)); renderNotes(); scrollTo(0, 0);
+};
+$('bookBack').onclick = () => { noteBook = null; renderNotes(); scrollTo(0, 0); };
+$('bookRows').onclick = e => { const b = e.target.closest('[data-n]'); if (b) openRead(b.dataset.n); };
+$('bookForm').onsubmit = e => {
+  e.preventDefault(); const name = tidy($('bookName').value); if (!name) return;
+  for (const n of inBook(noteBook)) Object.assign(state.notes[n.id], { book: name, at: Date.now() });
+  noteBook = name.toLowerCase(); $('bookEdit').open = false; save(); render(); scrollTo(0, 0);
+};
+// Reading one day. Earlier and Later move through the same book.
+function openRead(id) {
+  reading = id; const n = state.notes[id], list = inBook(bookKey(n)), i = list.findIndex(x => x.id === id);
+  $('readDay').textContent = fmt(n.day, { weekday: 'long', day: 'numeric', month: 'long' }); $('readBook').textContent = bookTitle(list);
+  $('readText').textContent = n.text || 'Nothing written.'; $('readTake').textContent = n.take || 'Nothing written.';
+  $('readPrev').disabled = i >= list.length - 1; $('readNext').disabled = i <= 0;
+  $('readPrev').onclick = () => openRead(list[i + 1].id); $('readNext').onclick = () => openRead(list[i - 1].id);
+  if (!$('read').open) $('read').showModal(); $('read').scrollTop = 0;
+}
+$('readClose').onclick = () => $('read').close();
+$('readEdit').onclick = () => { $('read').close(); openNote(reading); };
+function openNote(id, day = today, book) {
+  const d = !id && draft.get('note'), n = id ? state.notes[id] : d && d.day === day ? d : { book: book ?? notes()[0]?.book ?? '', text: '', take: '' };
   noteId = id; noteDay = id ? n.day : day;
-  $('noteHead').textContent = id ? fmt(n.day, { weekday: 'long', day: 'numeric', month: 'long' }) : 'What did you learn?';
+  $('noteHead').textContent = id ? 'Edit note' : 'What did you learn?';
+  $('noteDay').value = noteDay; $('noteDay').max = today;
   $('noteBook').value = n.book; $('noteText').value = n.text; $('noteTake').value = n.take;
   $('noteMsg').textContent = id ? '' : 'You can speak it: tap the mic on your keyboard.';
   $('noteSkip').textContent = id ? 'Close' : 'Skip'; $('noteDelete').hidden = !id; resetTap($('noteDelete'), 'Delete note');
@@ -261,11 +321,13 @@ function openNote(id, day = today) {
   $('note').showModal(); $('note').scrollTop = 0;
 }
 $('noteAdd').onclick = () => { rollover(); openNote(null); };
-$('noteRows').onclick = e => { const b = e.target.closest('[data-n]'); if (b) openNote(b.dataset.n); };
+$('bookAdd').onclick = () => { rollover(); openNote(null, today, bookName(inBook(noteBook))); };
 $('noteForm').oninput = () => { if (!noteId) draft.set('note', { day: noteDay, book: $('noteBook').value, text: $('noteText').value, take: $('noteTake').value }); };
 $('noteSkip').onclick = () => { if (!noteId) draft.set('note'); $('note').close(); };
 $('noteForm').onsubmit = e => {
   e.preventDefault();
+  const day = $('noteDay').value; if (!isDay(day) || day > today || day < '2020') { $('noteMsg').textContent = 'Pick today or an earlier day.'; return; }
+  noteDay = day;
   const text = $('noteText').value.trim(), take = tidy($('noteTake').value), book = tidy($('noteBook').value);
   if (!text && !take) { $('noteMsg').textContent = 'Write what you learned or your takeaway first.'; return; }
   state.notes[noteId || newId('n')] = { day: noteDay, book, text, take, gone: false, at: Date.now() };
