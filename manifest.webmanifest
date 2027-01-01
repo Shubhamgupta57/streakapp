@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Ember, daily streak",
   "short_name": "Ember",
-  "description": "Keep one daily streak for gym, reading, communication and career learning.",
+  "description": "Keep one daily streak across everything you want to do regularly.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

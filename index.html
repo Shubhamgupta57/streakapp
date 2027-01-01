@@ -38,7 +38,7 @@
   <figure id="quote"><blockquote id="quoteText"></blockquote><figcaption id="quoteBy"></figcaption></figure>
 
   <section>
-    <h2>Today</h2>
+    <div class="head2"><h2>Today</h2><button id="editHabits">Edit activities</button></div>
     <div id="tasks"></div>
   </section>
 
@@ -95,6 +95,16 @@
 </main>
 
 <dialog id="sheet"><h2 id="sheetTitle"></h2><p id="sheetText"></p><div id="sheetTasks"></div><button class="primary" id="sheetClose">Close</button></dialog>
+<dialog id="habits">
+  <div id="habitList"><h2>Your activities</h2><div id="habitRows"></div><p id="habitMsg" role="status"></p>
+    <button class="primary" id="habitAdd">Add activity</button><button id="habitsClose">Done</button></div>
+  <form id="habitForm" novalidate hidden><h2 id="habitFormTitle"></h2>
+    <label for="habitName">Name</label><input id="habitName" autocomplete="off" enterkeyhint="done" aria-describedby="habitCount">
+    <p id="habitCount"></p>
+    <fieldset><legend>Days a week</legend><div id="habitDays"></div></fieldset>
+    <p id="habitNote" role="status"></p>
+    <button class="primary" id="habitSave"></button><button type="button" id="habitRemove">Remove activity</button><button type="button" id="habitBack">Cancel</button></form>
+</dialog>
 <dialog id="party"><div id="sparks" aria-hidden="true"></div><div id="partyBadge"></div><h2 id="partyTitle"></h2><p id="partyText"></p>
   <button class="primary" id="partyShare">Share milestone</button><button id="partyClose">Close</button></dialog>
 <dialog id="hol"><h2>Holiday dates</h2>

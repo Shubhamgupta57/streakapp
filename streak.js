@@ -1,10 +1,27 @@
 // Streak rules. No DOM in here, so the rules can be tested on their own.
-const HABITS = [
-  { id: 'gym',   name: 'Hit the gym',                  perWeek: 4 },
-  { id: 'read',  name: 'Read a book',                  perWeek: 6 },
-  { id: 'comm',  name: 'Practise communication',       perWeek: 7 },
-  { id: 'learn', name: 'Learn something for my career', perWeek: 7 },
-];
+// Activities are part of the saved state, so they can be edited in the app:
+// { id: { name, order, from, until, targets: { day: daysPerWeek }, at } }
+// `from` and `until` are the first and last day it counts ('' = still going).
+// Targets are dated, so changing one never rewrites days already lived.
+const starter = (name, order, n) => ({ name, order, from: '2020-01-01', until: '', targets: { '2020-01-01': n }, at: 0 });
+const STARTER_HABITS = {
+  gym: starter('Hit the gym', 1, 4),
+  read: starter('Read a book', 2, 6),
+  comm: starter('Practise communication', 3, 7),
+  learn: starter('Learn something for my career', 4, 7),
+};
+const MAX_NAME = 40, MAX_HABITS = 10;
+function targetOn(h, d) {
+  const days = Object.keys(h.targets).sort();
+  return h.targets[days.filter(k => k <= d).at(-1) || days[0]];
+}
+// The activities that count on a day, in order, with that day's target.
+function habitsOn(state, d) {
+  return Object.entries(state.habits || STARTER_HABITS)
+    .filter(([, h]) => h.from <= d && (!h.until || d <= h.until))
+    .map(([id, h]) => ({ id, name: h.name, order: h.order, perWeek: targetOn(h, d) }))
+    .sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : 1));
+}
 // Badges get hotter as the streak grows: red, orange, yellow, white, then blue.
 // [days, name, flame colour, core colour, number colour]
 const MILESTONES = [
@@ -30,28 +47,31 @@ const isHoliday = (state, d) => Object.entries(state.trips || {}).some(([from, t
 
 // state: { start, log: { day: [habitId] }, restores: { missedDay: dayItWasUsed }, trips }
 // A day is kept when every habit is either done or covered by a rest day left
-// in that Monday-to-Sunday week (gym has 3, reading has 1, the others 0).
+// in that Monday-to-Sunday week (4 days a week leaves 3, every day leaves 0).
+// A day with only rest days and nothing done neither adds to the streak nor breaks it.
 // A holiday never breaks the streak or uses rest days, but a day finished anyway still counts.
 function compute(state, today) {
   const days = {};
   let streak = 0, best = 0, week = '', skips = {};
   for (let d = state.start; d <= today; d = addDays(d, 1)) {
     if (mondayOf(d) !== week) { week = mondayOf(d); skips = {}; }
-    const done = state.log[d] || [], away = isHoliday(state, d);
+    const habits = habitsOn(state, d), done = state.log[d] || [], away = isHoliday(state, d);
     const restLeft = {}, missing = [];
-    for (const h of HABITS) {
+    for (const h of habits) {
       restLeft[h.id] = Math.max(0, 7 - h.perWeek - (skips[h.id] || 0));
       if (!done.includes(h.id) && !restLeft[h.id]) missing.push(h.id);
     }
     let status;
-    if (!missing.length) { status = 'kept'; streak++; }
+    const any = habits.some(h => done.includes(h.id));
+    if (!missing.length && any) { status = 'kept'; streak++; }
     else if (away) status = 'holiday';
+    else if (!missing.length) status = 'rest';
     else if (d === today) status = 'open';
     else if (state.restores[d]) status = 'restored';
     else { status = 'missed'; streak = 0; }
     // A restore covers the whole day, so it uses no rest days.
     if (status !== 'restored' && !away)
-      for (const h of HABITS) if (!done.includes(h.id)) skips[h.id] = (skips[h.id] || 0) + 1;
+      for (const h of habits) if (!done.includes(h.id)) skips[h.id] = (skips[h.id] || 0) + 1;
     best = Math.max(best, streak);
     days[d] = { status, done, missing, restLeft, streak };
   }
@@ -79,4 +99,4 @@ function findBreak(state, today, result) {
   return { gap, lost, affordable: gap.length <= result.restoresLeft };
 }
 
-if (typeof module !== 'undefined') module.exports = { HABITS, compute, findBreak, isHoliday, MILESTONES, earnedMilestones, addDays, mondayOf, toKey, toDate };
+if (typeof module !== 'undefined') module.exports = { STARTER_HABITS, habitsOn, targetOn, compute, findBreak, isHoliday, MILESTONES, earnedMilestones, addDays, mondayOf, toKey, toDate };

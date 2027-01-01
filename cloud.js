@@ -4,12 +4,12 @@
 // Each day is taken from whichever side changed it last. Days with no
 // timestamp on either side (saved before cloud save existed) keep all ticks.
 function mergeStates(a, b) {
-  const out = { start: a.start < b.start ? a.start : b.start, log: {}, restores: {}, at: {}, trips: {}, letgo: a.letgo > b.letgo ? a.letgo : b.letgo };
+  const out = { start: a.start < b.start ? a.start : b.start, log: {}, restores: {}, at: {}, trips: {}, habits: {}, letgo: a.letgo > b.letgo ? a.letgo : b.letgo };
   const days = new Set([a, b].flatMap(s => [...Object.keys(s.log), ...Object.keys(s.restores), ...Object.keys(s.at)]));
   for (const d of [...days].sort()) {
     const ta = a.at[d] || 0, tb = b.at[d] || 0;
     const from = ta === tb ? [a, b] : ta > tb ? [a] : [b];
-    const ticks = HABITS.map(h => h.id).filter(i => from.some(s => s.log[d]?.includes(i)));
+    const ticks = [...new Set(from.flatMap(s => s.log[d] || []))].sort();
     if (ticks.length) out.log[d] = ticks;
     const used = from.map(s => s.restores[d]).filter(Boolean).sort()[0];
     if (used) out.restores[d] = used;
@@ -18,6 +18,11 @@ function mergeStates(a, b) {
   for (const from of [...new Set([...Object.keys(a.trips || {}), ...Object.keys(b.trips || {})])].sort()) {
     const x = a.trips?.[from], y = b.trips?.[from], t = !y || x?.at >= y.at ? x : y;
     out.trips[from] = { to: t.to, at: t.at };
+  }
+  for (const id of [...new Set([...Object.keys(a.habits || {}), ...Object.keys(b.habits || {})])].sort()) {
+    const x = a.habits?.[id], y = b.habits?.[id], h = !y || x?.at >= y.at ? x : y;
+    out.habits[id] = { name: h.name, order: h.order, from: h.from, until: h.until, at: h.at,
+      targets: Object.fromEntries(Object.entries(h.targets).sort()) };
   }
   return out;
 }
