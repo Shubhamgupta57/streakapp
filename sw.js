@@ -1,7 +1,7 @@
 // Change VERSION whenever you edit the app, so phones pick up the new files.
-const VERSION = 'ember-7';
+const VERSION = 'ember-8';
 const FILES = ['./', 'index.html', 'app.css', 'app.js', 'streak.js', 'quotes.js', 'config.js', 'cloud.js', 'manifest.webmanifest',
-  'fonts/bowlby.woff2', 'fonts/hind-400.woff2', 'fonts/hind-600.woff2',
+  'fonts/bowlby.woff2', 'fonts/gruppo.woff2', 'fonts/hind-400.woff2', 'fonts/hind-600.woff2',
   'icons/ember-192.png', 'icons/ember-512.png', 'icons/ember-180.png'];
 self.addEventListener('install', e => e.waitUntil(
   caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));

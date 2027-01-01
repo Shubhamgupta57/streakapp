@@ -68,6 +68,32 @@ function renderHoliday() {
   if (t) $('holEnd').textContent = t.on ? 'End holiday today' : 'Cancel holiday';
 }
 
+// The month n months from a day or month, as 'YYYY-MM'.
+function monthsFrom(s, n) { const [y, m] = s.split('-').map(Number); return toKey(new Date(y, m - 1 + n, 1, 12)).slice(0, 7); }
+
+function badge(m) {
+  return `<svg class="badge" viewBox="0 0 200 250" aria-hidden="true"><path class="bo" fill="${m.flame}" d="M104 4c10 42 84 78 84 154a88 88 0 0 1-176 0c0-38 22-58 34-84 6 16 12 24 22 30C64 66 78 30 104 4Z"/><path class="bi" fill="${m.core}" d="M103 84c8 26 55 46 55 88a58 62 0 0 1-116 0c0-24 14-38 22-54 5 10 10 15 17 18-2-22 8-38 22-52Z"/><text x="100" y="${m.days > 99 ? 193 : 197}" font-size="${m.days > 99 ? 44 : 58}" fill="${m.text}">${m.days}</text></svg>`;
+}
+function renderMilestones() {
+  const earned = earnedMilestones(result), next = MILESTONES.find(m => !earned[m.days]);
+  $('nextText').textContent = next ? `${plural(next.days - result.streak, 'day')} to go until ${next.name}, your ${next.days}-day badge.` : 'You’ve earned every badge. A full year of showing up.';
+  $('nextBar').hidden = !next;
+  if (next) $('nextBar').firstElementChild.style.width = `${100 * result.streak / next.days}%`;
+  $('badges').innerHTML = MILESTONES.map(m => `<button data-m="${m.days}" class="${earned[m.days] ? '' : 'locked'}" aria-label="${m.name}, ${m.days} days, ${earned[m.days] ? 'earned' : 'not earned yet'}">${badge(m)}${m.name}</button>`).join('');
+}
+function showMilestone(m, isNew) {
+  const day = earnedMilestones(result)[m.days], next = MILESTONES[MILESTONES.indexOf(m) + 1];
+  $('party').className = isNew ? 'new' : day ? '' : 'locked';
+  $('partyBadge').innerHTML = badge(m);
+  $('partyTitle').textContent = isNew ? `${m.days}-day streak!` : m.name;
+  $('partyText').textContent = isNew ? `You’ve reached ${m.name}. ${next ? `Next is ${next.name}, at ${next.days} days.` : 'That’s every badge, and a full year.'}`
+    : day ? `Earned on ${fmt(day, { day: 'numeric', month: 'long', year: 'numeric' })} with a ${m.days}-day streak.`
+    : `Keep a ${m.days}-day streak to earn this. ${plural(m.days - result.streak, 'day')} to go.`;
+  $('sparks').innerHTML = isNew ? Array.from({ length: 16 }, (_, i) => `<i style="left:${20 + i * 4}%;--x:${(i * 37 % 90) - 45}px;animation-delay:${i * 53 % 500}ms"></i>`).join('') : '';
+  $('partyShare').hidden = !day; $('partyShare').dataset.days = m.days;
+  $('party').showModal();
+}
+
 function renderStatus() {
   const t = result.days[today];
   let msg;
@@ -89,7 +115,7 @@ function render() {
   const { days, streak, best, restoresLeft } = result, t = days[today];
   document.body.classList.toggle('lit', t.status === 'kept');
   document.body.classList.toggle('away', t.status === 'holiday');
-  renderHoliday();
+  renderHoliday(); renderMilestones();
   $('count').textContent = streak;
   $('count').classList.toggle('long', streak > 99);
   $('unit').textContent = streak === 1 ? 'day' : 'days';
@@ -116,8 +142,9 @@ function render() {
 
   const [y, m] = view.split('-').map(Number), first = `${view}-01`;
   $('month').textContent = fmt(first, { month: 'long', year: 'numeric' });
-  $('prev').disabled = view <= state.start.slice(0, 7);
-  $('next').disabled = view >= today.slice(0, 7);
+  $('prev').disabled = view <= monthsFrom(state.start, -12);
+  $('next').disabled = view >= monthsFrom(today, 12);
+  $('thisMonth').hidden = view === today.slice(0, 7);
   let html = WEEK.map(w => `<span>${w}</span>`).join('');
   html += '<span></span>'.repeat((toDate(first).getDay() + 6) % 7);
   for (let i = 1, n = new Date(y, m, 0).getDate(); i <= n; i++) {
@@ -130,8 +157,9 @@ function render() {
 }
 $('legend').innerHTML = [['kept', 'Kept'], ['restored', 'Restored'], ['missed', 'Missed'], ['holiday', 'Holiday'], ['fresh', 'To come']].map(([k, t]) => `<span>${match(k)}${t}</span>`).join('');
 
+const partied = new Set();
 function toggle(day, id) {
-  const before = result.days[today].status, done = new Set(state.log[day] || []);
+  const before = result.days[today].status, was = result.days[day].status, done = new Set(state.log[day] || []);
   done.has(id) ? done.delete(id) : done.add(id);
   state.log[day] = [...done];
   // Ticking a restored day until it counts by itself gives the restore back.
@@ -140,6 +168,11 @@ function toggle(day, id) {
   if (before !== 'kept' && result.days[today].status === 'kept') {
     document.body.classList.remove('flare'); void document.body.offsetWidth; document.body.classList.add('flare');
     navigator.vibrate?.([40, 60, 90]);
+  }
+  // Celebrate when this tick completed a milestone day, once per visit.
+  for (const [d, old] of [[day, was], [today, before]]) {
+    const now = result.days[d], m = now.status === 'kept' && old !== 'kept' && MILESTONES.find(m => m.days === now.streak);
+    if (m && !partied.has(d + m.days)) { partied.add(d + m.days); setTimeout(() => { $('sheet').close(); if (!$('party').open) showMilestone(m, true); }, 750); break; }
   }
 }
 $('tasks').onclick = e => { const b = e.target.closest('[data-h]'); if (b && !rollover()) toggle(today, b.dataset.h); };
@@ -204,19 +237,28 @@ $('holEnd').onclick = () => {
   rollover(); const t = currentTrip(); if (!t) return;
   setTrip(t.from, t.from < today ? addDays(today, -1) : ''); save(); render();
 };
-const shift = n => { const [y, m] = view.split('-').map(Number); view = toKey(new Date(y, m - 1 + n, 1, 12)).slice(0, 7); render(); };
+const shift = n => { view = monthsFrom(view, n); render(); };
+$('thisMonth').onclick = () => { view = today.slice(0, 7); render(); };
 $('prev').onclick = () => shift(-1);
 $('next').onclick = () => shift(1);
 
-$('share').onclick = async () => {
+$('badges').onclick = e => { const b = e.target.closest('[data-m]'); if (b) showMilestone(MILESTONES.find(m => m.days === +b.dataset.m), false); };
+$('partyClose').onclick = () => $('party').close();
+$('partyShare').onclick = e => share(e.currentTarget, `I kept a ${e.currentTarget.dataset.days}-day streak: gym, reading, communication and learning.`);
+
+$('share').onclick = () => {
   const t = result.days[today], done = HABITS.filter(h => t.done.includes(h.id)).map(h => h.name.toLowerCase());
   const text = `I'm on a ${result.streak}-day streak. ` + (done.length ? `Done today: ${list(done)}.` : 'Nothing ticked yet today, so hold me to it.');
+  share($('share'), text);
+};
+async function share(btn, text) {
+  const label = btn.textContent;
   try {
     if (navigator.share) return await navigator.share({ text });
-    await navigator.clipboard.writeText(text); $('share').textContent = 'Copied';
-  } catch (e) { if (e.name !== 'AbortError') $('share').textContent = 'Couldn’t share'; else return; }
-  setTimeout(() => $('share').textContent = 'Share streak', 2000);
-};
+    await navigator.clipboard.writeText(text); btn.textContent = 'Copied';
+  } catch (e) { if (e.name !== 'AbortError') btn.textContent = 'Couldn’t share'; else return; }
+  setTimeout(() => btn.textContent = label, 2000);
+}
 
 $('export').onclick = async () => {
   const file = new File([JSON.stringify(state, null, 1)], `ember-backup-${today}.json`, { type: 'application/json' });

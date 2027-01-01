@@ -11,12 +11,13 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/ember-192.png">
 <link rel="apple-touch-icon" href="icons/ember-180.png">
+<link rel="preload" href="fonts/gruppo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
 <header id="hero">
-  <div class="rays" aria-hidden="true"></div>
-  <div class="bar"><h1>Ember</h1><button id="share">Share streak</button></div>
+  <div class="glow" aria-hidden="true"></div>
+  <div class="bar"><h1 aria-label="Ember">EMBE<span>R</span></h1><button id="share">Share streak</button></div>
   <div class="flame">
     <svg viewBox="0 0 200 250" aria-hidden="true">
       <path class="outer" d="M104 4c10 42 84 78 84 154a88 88 0 0 1-176 0c0-38 22-58 34-84 6 16 12 24 22 30C64 66 78 30 104 4Z"/>
@@ -46,6 +47,13 @@
     <div id="spareSticks" aria-hidden="true"></div>
   </section>
 
+  <section>
+    <h2>Milestones</h2>
+    <p id="nextText"></p>
+    <div id="nextBar" aria-hidden="true"><i></i></div>
+    <div id="badges"></div>
+  </section>
+
   <section id="holiday">
     <h2 id="holTitle"></h2>
     <p id="holText"></p>
@@ -55,6 +63,7 @@
   <section>
     <div class="monthbar"><button id="prev" aria-label="Previous month">‹</button><h2 id="month"></h2><button id="next" aria-label="Next month">›</button></div>
     <div id="cal"></div>
+    <button id="thisMonth">Back to this month</button>
     <p class="legend" id="legend"></p>
     <p id="best"></p>
   </section>
@@ -86,6 +95,8 @@
 </main>
 
 <dialog id="sheet"><h2 id="sheetTitle"></h2><p id="sheetText"></p><div id="sheetTasks"></div><button class="primary" id="sheetClose">Close</button></dialog>
+<dialog id="party"><div id="sparks" aria-hidden="true"></div><div id="partyBadge"></div><h2 id="partyTitle"></h2><p id="partyText"></p>
+  <button class="primary" id="partyShare">Share milestone</button><button id="partyClose">Close</button></dialog>
 <dialog id="hol"><h2>Holiday dates</h2>
   <form id="holForm" novalidate>
     <label for="holFrom">First day</label><input id="holFrom" type="date">

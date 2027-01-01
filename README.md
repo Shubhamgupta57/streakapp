@@ -18,6 +18,6 @@ Keep the same web address afterwards. History is tied to it.
 3. Put the project URL and the publishable key in `config.js`. Never use a secret key there.
 
 ## Change it
-- Habits, weekly targets and the 5 restores are at the top of `streak.js`.
+- Habits, weekly targets, milestones and the 5 restores are at the top of `streak.js`.
 - Daily quotes are in `quotes.js`.
 - After any edit, bump `VERSION` in `sw.js` so phones fetch the new files.
