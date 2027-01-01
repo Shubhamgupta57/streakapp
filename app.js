@@ -20,6 +20,7 @@ function clean(raw) { // returns a safe state, or null if this isn't one
     const name = tidy(h.name).slice(0, MAX_NAME);
     if (name && Object.keys(targets).length) s.habits[id] = { name, order: +h.order || 0, from: h.from, until: h.until || '', targets, at: Number.isFinite(h.at) ? h.at : 0 };
   }
+  Object.assign(s, cleanJournal(raw, isDay));
   if (!Object.keys(s.habits).length) s.habits = structuredClone(STARTER_HABITS);
   for (const [d, v] of Object.entries(raw.log || {}))
     if (isDay(d) && Array.isArray(v)) s.log[d] = Object.keys(s.habits).filter(i => v.includes(i));
@@ -31,7 +32,7 @@ function clean(raw) { // returns a safe state, or null if this isn't one
 }
 let state;
 try { state = clean(JSON.parse(localStorage.getItem(KEY))); } catch {}
-state ||= { start: todayKey(), log: {}, restores: {}, at: {}, trips: {}, habits: structuredClone(STARTER_HABITS), letgo: '' };
+state ||= { start: todayKey(), log: {}, restores: {}, at: {}, trips: {}, habits: structuredClone(STARTER_HABITS), letgo: '', ...starterJournal() };
 function store() {
   try { localStorage.setItem(KEY, JSON.stringify(state)); }
   catch { $('backupMsg').textContent = 'This browser is blocking storage, so ticks won’t be kept. Turn off private browsing.'; }
@@ -175,6 +176,7 @@ function render() {
   }
   $('cal').innerHTML = html;
   renderLegend();
+  if (typeof renderJournal === 'function') renderJournal();
   $('best').textContent = `Longest streak: ${plural(best, 'day')}. Counting since ${fmt(state.start, { day: 'numeric', month: 'long', year: 'numeric' })}.`;
 }
 const renderLegend = () => $('legend').innerHTML = [['kept', 'Kept'], ['restored', 'Restored'], ['missed', 'Missed'], ['holiday', 'Holiday'], ...(Object.values(result.days).some(d => d.status === 'rest') ? [['rest', 'Rest']] : []), ['fresh', 'To come']].map(([k, t]) => `<span>${match(k)}${t}</span>`).join('');
@@ -192,10 +194,12 @@ function toggle(day, id) {
     navigator.vibrate?.([40, 60, 90]);
   }
   // Celebrate when this tick completed a milestone day, once per visit.
+  let celebrating = false;
   for (const [d, old] of [[day, was], [today, before]]) {
     const now = result.days[d], m = now.status === 'kept' && old !== 'kept' && MILESTONES.find(m => m.days === now.streak);
-    if (m && !partied.has(d + m.days)) { partied.add(d + m.days); setTimeout(() => { $('sheet').close(); if (!$('party').open) showMilestone(m, true); }, 750); break; }
+    if (m && !partied.has(d + m.days)) { celebrating = true; partied.add(d + m.days); setTimeout(() => { $('sheet').close(); if (!$('party').open) showMilestone(m, true); }, 750); break; }
   }
+  if (done.has(id)) afterTick(day, id, celebrating);
 }
 $('tasks').onclick = e => { const b = e.target.closest('[data-h]'); if (b && !rollover()) toggle(today, b.dataset.h); };
 
@@ -348,11 +352,11 @@ $('export').onclick = async () => {
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
   $('backupMsg').textContent = `Saving ${file.name} to your downloads.`;
 };
-let incoming, oldFormat;
+let incoming, oldFormat, oldJournal;
 $('import').onclick = () => $('file').click();
 $('file').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  try { const raw = JSON.parse(await f.text()); incoming = clean(raw); oldFormat = !raw.habits; } catch { incoming = null; }
+  try { const raw = JSON.parse(await f.text()); incoming = clean(raw); oldFormat = !raw.habits; oldJournal = !raw.notes; } catch { incoming = null; }
   if (!incoming) { $('backupMsg').textContent = 'That file isn’t an Ember backup. Choose one named ember-backup.'; return; }
   const r = compute(incoming, today);
   $('askText').textContent = `The backup starts on ${fmt(incoming.start)} and has a ${r.streak}-day streak. It replaces everything on this phone.`;
@@ -364,6 +368,11 @@ $('askYes').onclick = () => { const days = [state, incoming].flatMap(s => [...Ob
   if (oldFormat) incoming.habits = state.habits; // made before activities could be edited
   for (const [id, h] of Object.entries(state.habits)) incoming.habits[id] ||= { ...h, until: addDays(today, -1) };
   for (const h of Object.values(incoming.habits)) h.at = Date.now();
+  for (const k of JOURNAL) {
+    if (oldJournal) { incoming[k] = state[k]; continue; } // made before the gym log and notes existed
+    for (const [id, x] of Object.entries(state[k])) incoming[k][id] ||= k === 'exercises' ? x : k === 'lifts' ? { ...x, sets: [] } : { ...x, gone: true };
+    for (const x of Object.values(incoming[k])) x.at = Date.now();
+  }
   state = incoming; view = today.slice(0, 7); save(...days); render(); $('ask').close(); $('backupMsg').textContent = 'Backup loaded.'; };
 $('askNo').onclick = () => $('ask').close();
 

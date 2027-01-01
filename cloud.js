@@ -24,10 +24,11 @@ function mergeStates(a, b) {
     out.habits[id] = { name: h.name, order: h.order, from: h.from, until: h.until, at: h.at,
       targets: Object.fromEntries(Object.entries(h.targets).sort()) };
   }
-  return out;
+  return Object.assign(out, mergeJournal(a, b));
 }
 // Key order and empty days don't count as a difference.
-const sameState = (a, b) => JSON.stringify(mergeStates(a, a)) === JSON.stringify(mergeStates(b, b));
+const stable = v => Array.isArray(v) ? v.map(stable) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, stable(v[k])])) : v;
+const sameState = (a, b) => JSON.stringify(stable(mergeStates(a, a))) === JSON.stringify(stable(mergeStates(b, b)));
 
 const Cloud = (() => {
   const KEY = 'ember-session';

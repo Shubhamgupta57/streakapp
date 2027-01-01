@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
+<div id="view-today">
 <header id="hero">
   <div class="glow" aria-hidden="true"></div>
   <div class="bar"><h1 aria-label="Ember">EMBE<span>R</span></h1><button id="share">Share streak</button></div>
@@ -93,6 +94,43 @@
     <p id="backupMsg" role="status"></p>
   </section>
 </main>
+</div>
+
+<main id="view-gym" class="view" hidden>
+  <h1>Gym</h1>
+  <form id="sayForm">
+    <label for="say">Say or type a set</label>
+    <div class="say"><input id="say" autocomplete="off" enterkeyhint="done" placeholder="Squat, 60 kilos, 8 reps, 3 sets"><button type="button" id="mic" aria-label="Speak"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.500" y="2.500" width="7" height="12" rx="3.500"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.500"/></svg></button></div>
+    <button class="primary">Add</button>
+    <p id="sayNote" role="status"></p>
+  </form>
+  <section>
+    <div id="plans"></div>
+    <div class="head2"><h2 id="planTitle"></h2><button id="editPlan">Edit day</button></div>
+    <div id="exercises"></div>
+    <button class="primary wide" id="finish" hidden></button>
+    <p id="finishNote"></p>
+  </section>
+  <section>
+    <div class="monthbar"><button type="button" id="gymPrev" aria-label="Previous month">‹</button><h2 id="gymMonth"></h2><button type="button" id="gymNext" aria-label="Next month">›</button></div>
+    <p id="gymCount"></p>
+    <div id="progress"></div>
+  </section>
+</main>
+
+<main id="view-notes" class="view" hidden>
+  <div class="head2"><h1>Learnings</h1><button class="primary" id="noteAdd">Add note</button></div>
+  <label for="noteFind">Search</label><input id="noteFind" type="search" autocomplete="off" placeholder="A word or a book">
+  <div class="monthbar" id="noteMonthBar"><button type="button" id="notePrev" aria-label="Previous month">‹</button><h2 id="noteMonth"></h2><button type="button" id="noteNext" aria-label="Next month">›</button></div>
+  <p id="noteCount" role="status"></p>
+  <div id="noteRows"></div>
+</main>
+
+<nav id="tabs" aria-label="Sections">
+  <button data-tab="today" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.500 2c1 5 8 8 8 13a8.500 7.500 0 0 1-17 0c0-3 2-5 3-7 .6 1.500 1.200 2 2 2.500C8 7.500 9.500 4.500 12.500 2Z"/></svg>Today</button>
+  <button data-tab="gym"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14M3.500 8v8M17 5v14M20.500 8v8M7 12h10"/></svg>Gym</button>
+  <button data-tab="notes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-2-2-5-2.500-9-2.500V18c4 0 7 .5 9 2.500 2-2 5-2.500 9-2.500V3.500C17 3.500 14 4 12 6Zm0 0v14"/></svg>Learnings</button>
+</nav>
 
 <dialog id="sheet"><h2 id="sheetTitle"></h2><p id="sheetText"></p><div id="sheetTasks"></div><button class="primary" id="sheetClose">Close</button></dialog>
 <dialog id="habits">
@@ -105,6 +143,34 @@
     <p id="habitNote" role="status"></p>
     <button class="primary" id="habitSave"></button><button type="button" id="habitRemove">Remove activity</button><button type="button" id="habitBack">Cancel</button></form>
 </dialog>
+<dialog id="lift"><form id="liftForm" novalidate>
+  <h2 id="liftTitle" tabindex="-1" autofocus></h2>
+  <p id="liftHeard"><span id="liftHeardText"></span> <button type="button" id="liftNew">Use as a new exercise</button></p>
+  <div id="liftNameBox"><label for="liftName">Exercise name</label><input id="liftName" maxlength="40" autocomplete="off"></div>
+  <p id="liftLast"></p>
+  <div id="sets"></div>
+  <button type="button" id="addSet">Add set</button>
+  <label for="liftDay">Day</label><input id="liftDay" type="date">
+  <p id="liftHint" role="status"></p>
+  <button class="primary">Save</button><button type="button" id="liftChart">See progress</button><button type="button" class="danger" id="liftDelete">Delete this entry</button><button type="button" id="liftClose">Cancel</button>
+</form></dialog>
+<dialog id="chart"><h2 id="chartTitle"></h2>
+  <div class="monthbar"><button type="button" id="chartPrev" aria-label="Previous month">‹</button><h2 id="chartMonth"></h2><button type="button" id="chartNext" aria-label="Next month">›</button></div>
+  <div id="chartBig"></div><p id="chartSub"></p><div id="chartPic"></div><div id="chartRows"></div><button class="primary wide" id="chartClose">Close</button></dialog>
+<dialog id="plan"><form id="planForm" novalidate>
+  <h2 id="planHead" tabindex="-1" autofocus></h2><label for="planName">Day name</label><input id="planName" maxlength="20" autocomplete="off">
+  <b>Exercises</b><div id="planRows"></div><button type="button" id="planAdd">Add exercise</button>
+  <p id="planMsg" role="status"></p>
+  <button class="primary">Save changes</button><button type="button" class="danger" id="planDelete">Remove this day</button><button type="button" id="planClose">Cancel</button>
+</form></dialog>
+<dialog id="note"><form id="noteForm" novalidate>
+  <h2 id="noteHead" tabindex="-1" autofocus></h2>
+  <label for="noteBook">Book</label><input id="noteBook" maxlength="60" list="noteBooks" autocomplete="off"><datalist id="noteBooks"></datalist>
+  <label for="noteText">What I learned</label><textarea id="noteText" rows="4" maxlength="1000"></textarea>
+  <label for="noteTake">My takeaway</label><textarea id="noteTake" rows="2" maxlength="200"></textarea>
+  <p id="noteMsg" role="status"></p>
+  <button class="primary">Save note</button><button type="button" class="danger" id="noteDelete">Delete note</button><button type="button" id="noteSkip"></button>
+</form></dialog>
 <dialog id="party"><div id="sparks" aria-hidden="true"></div><div id="partyBadge"></div><h2 id="partyTitle"></h2><p id="partyText"></p>
   <button class="primary" id="partyShare">Share milestone</button><button id="partyClose">Close</button></dialog>
 <dialog id="hol"><h2>Holiday dates</h2>
@@ -118,7 +184,9 @@
 <script src="quotes.js"></script>
 <script src="streak.js"></script>
 <script src="config.js"></script>
+<script src="gym.js"></script>
 <script src="cloud.js"></script>
 <script src="app.js"></script>
+<script src="journal.js"></script>
 </body>
 </html>
