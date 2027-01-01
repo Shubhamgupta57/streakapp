@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id);
-const KEY = 'teeli';
+const KEY = 'teeli'; // the app's first name; changing this would lose saved history
 const WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const todayKey = () => toKey(new Date());
 const fmt = (s, o = { weekday: 'short', day: 'numeric', month: 'short' }) => toDate(s).toLocaleDateString('en-IN', o);
@@ -158,7 +158,7 @@ $('share').onclick = async () => {
 };
 
 $('export').onclick = async () => {
-  const file = new File([JSON.stringify(state, null, 1)], `teeli-backup-${today}.json`, { type: 'application/json' });
+  const file = new File([JSON.stringify(state, null, 1)], `ember-backup-${today}.json`, { type: 'application/json' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
   $('backupMsg').textContent = `Saving ${file.name} to your downloads.`;
@@ -168,7 +168,7 @@ $('import').onclick = () => $('file').click();
 $('file').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try { incoming = clean(JSON.parse(await f.text())); } catch { incoming = null; }
-  if (!incoming) { $('backupMsg').textContent = 'That file isn’t a Teeli backup. Choose one named teeli-backup.'; return; }
+  if (!incoming) { $('backupMsg').textContent = 'That file isn’t an Ember backup. Choose one named ember-backup.'; return; }
   const r = compute(incoming, today);
   $('askText').textContent = `The backup starts on ${fmt(incoming.start)} and has a ${r.streak}-day streak. It replaces everything on this phone.`;
   $('ask').showModal();

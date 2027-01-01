@@ -1,4 +1,4 @@
-# Teeli
+# Ember
 
 A daily streak PWA. Plain HTML, CSS and JavaScript with no build step and no server. History stays on the phone.
 

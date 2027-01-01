@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Teeli, daily streak",
-  "short_name": "Teeli",
+  "name": "Ember, daily streak",
+  "short_name": "Ember",
   "description": "Keep one daily streak for gym, reading, communication and career learning.",
   "start_url": "./",
   "scope": "./",
