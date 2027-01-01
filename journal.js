@@ -1,4 +1,4 @@
-// The Gym and Learnings tabs. Uses the state, save() and render() from app.js.
+// The menu, gym record and reading notes. Uses the state, save() and render() from app.js.
 const newId = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const exName = id => state.exercises[id]?.name || 'Exercise';
 const findHabit = (id, re) => listFor(today).find(h => h.id === id) || listFor(today).find(h => re.test(h.name));
@@ -16,7 +16,7 @@ function twoTap(btn, label, run) { // destructive buttons need a second tap
 }
 const resetTap = (btn, label) => { btn.classList.remove('sure'); btn.textContent = label; };
 
-// ---- Tabs ----
+// ---- Menu ----
 let tab = 'today';
 function showTab(t) {
   tab = t;
@@ -24,7 +24,9 @@ function showTab(t) {
   for (const v of ['today', 'gym', 'notes']) $(`view-${v}`).hidden = v !== t;
   renderJournal(); scrollTo(0, 0);
 }
-$('tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { rollover(); showTab(b.dataset.tab); } };
+$('menuBtn').onclick = () => $('menu').showModal();
+$('menu').onclick = e => { if (e.target === $('menu')) $('menu').close(); }; // tapping outside
+$('tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { $('menu').close(); rollover(); showTab(b.dataset.tab); } };
 
 // ---- Gym ----
 let planId = null, gymMonth = today.slice(0, 7);
@@ -234,7 +236,7 @@ $('planDelete').onclick = e => {
   twoTap(e.currentTarget, 'Tap again to remove', () => { Object.assign(state.plans[planEdit.id], { gone: true, at: Date.now() }); planId = null; save(); render(); $('plan').close(); });
 };
 
-// ---- Learnings ----
+// ---- Reading notes ----
 let noteMonth = today.slice(0, 7), noteId = null, noteDay = today;
 const notes = () => Object.entries(state.notes).filter(([, n]) => !n.gone).map(([id, n]) => ({ id, ...n })).sort((a, b) => a.day !== b.day ? (a.day < b.day ? 1 : -1) : b.id < a.id ? -1 : 1);
 function renderNotes() {

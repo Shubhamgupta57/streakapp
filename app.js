@@ -335,7 +335,7 @@ $('partyShare').onclick = e => share(e.currentTarget, `I kept a ${e.currentTarge
 $('share').onclick = () => {
   const t = result.days[today], done = listFor(today).filter(h => t.done.includes(h.id)).map(h => h.name);
   const text = `I'm on a ${result.streak}-day streak. ` + (done.length ? `Done today: ${list(done)}.` : 'Nothing ticked yet today, so hold me to it.');
-  share($('share'), text);
+  share($('shareText'), text);
 };
 async function share(btn, text) {
   const label = btn.textContent;
@@ -410,6 +410,9 @@ const TEXT = {
 function cloudStatus(kind, why) {
   const s = Cloud.session(), t = TEXT[kind];
   $('cloudText').textContent = typeof t === 'function' ? t(why) : t;
+  // The box is closed by default, so its one-line label has to show any problem.
+  $('cloudShort').textContent = { out: 'Not signed in', saving: 'Saving…', saved: 'Saved', offline: 'Waiting for internet', expired: 'Sign in again', error: 'Not saving' }[kind];
+  $('cloudShort').className = ['out', 'expired', 'error'].includes(kind) ? 'bad' : '';
   $('signin').hidden = !!s; $('cloudRow').hidden = !s;
   $('backupText').textContent = s ? `Signed in as ${s.email}, so your history is kept in the cloud too. A file is an extra copy.`
     : 'Your history is stored only on this phone. Save a backup now and then, and before you change phones.';
