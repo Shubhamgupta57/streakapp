@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Teeli, daily streak</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Teeli">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/192.png">
+<link rel="apple-touch-icon" href="icons/180.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header id="hero">
+  <div class="rays" aria-hidden="true"></div>
+  <div class="bar"><h1>Teeli</h1><button id="share">Share streak</button></div>
+  <div class="flame">
+    <svg viewBox="0 0 200 250" aria-hidden="true">
+      <path class="outer" d="M104 4c10 42 84 78 84 154a88 88 0 0 1-176 0c0-38 22-58 34-84 6 16 12 24 22 30C64 66 78 30 104 4Z"/>
+      <path class="inner" d="M103 84c8 26 55 46 55 88a58 62 0 0 1-116 0c0-24 14-38 22-54 5 10 10 15 17 18-2-22 8-38 22-52Z"/>
+    </svg>
+    <p><strong id="count">0</strong><span id="unit">days</span></p>
+  </div>
+  <p class="striker" id="status" role="status"></p>
+</header>
+
+<main>
+  <section id="broken" hidden>
+    <h2 id="brokenTitle"></h2>
+    <p id="brokenText"></p>
+    <div class="row"><button class="primary" id="restore"></button><button id="letgo">Start fresh</button></div>
+  </section>
+
+  <figure id="quote"><blockquote id="quoteText"></blockquote><figcaption id="quoteBy"></figcaption></figure>
+
+  <section>
+    <h2>Today</h2>
+    <div id="tasks"></div>
+  </section>
+
+  <section id="spares">
+    <div><h2 id="sparesTitle"></h2><p>A restore saves a missed day. You get 5 on the 1st of each month, and unused ones don’t carry over.</p></div>
+    <div id="spareSticks" aria-hidden="true"></div>
+  </section>
+
+  <section>
+    <div class="monthbar"><button id="prev" aria-label="Previous month">‹</button><h2 id="month"></h2><button id="next" aria-label="Next month">›</button></div>
+    <div id="cal"></div>
+    <p class="legend" id="legend"></p>
+    <p id="best"></p>
+  </section>
+
+  <section id="install" hidden>
+    <h2>Put it on your home screen</h2>
+    <p id="installText"></p>
+    <button class="primary" id="installBtn" hidden>Install app</button>
+  </section>
+
+  <section>
+    <h2>Backup</h2>
+    <p>Your history is stored only on this phone. Save a backup now and then, and before you change phones.</p>
+    <div class="row"><button id="export">Save backup</button><button id="import">Load backup</button></div>
+    <input type="file" id="file" accept="application/json,.json" hidden>
+    <p id="backupMsg" role="status"></p>
+  </section>
+</main>
+
+<dialog id="sheet"><h2 id="sheetTitle"></h2><p id="sheetText"></p><div id="sheetTasks"></div><button class="primary" id="sheetClose">Close</button></dialog>
+<dialog id="ask"><h2>Replace your history?</h2><p id="askText"></p><div class="row"><button class="primary" id="askYes">Replace</button><button id="askNo">Keep current</button></div></dialog>
+<script src="quotes.js"></script>
+<script src="streak.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

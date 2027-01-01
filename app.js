@@ -1,0 +1,202 @@
+const $ = id => document.getElementById(id);
+const KEY = 'teeli';
+const WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const todayKey = () => toKey(new Date());
+const fmt = (s, o = { weekday: 'short', day: 'numeric', month: 'short' }) => toDate(s).toLocaleDateString('en-IN', o);
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1);
+
+const isDay = s => /^\d{4}-\d\d-\d\d$/.test(s) && toKey(toDate(s)) === s;
+function clean(raw) { // returns a safe state, or null if this isn't one
+  if (!raw || typeof raw !== 'object' || !isDay(raw.start) || raw.start > todayKey() || raw.start < '2020') return null;
+  const s = { start: raw.start, log: {}, restores: {}, letgo: isDay(raw.letgo) ? raw.letgo : '' };
+  for (const [d, v] of Object.entries(raw.log || {}))
+    if (isDay(d) && Array.isArray(v)) s.log[d] = HABITS.map(h => h.id).filter(i => v.includes(i));
+  for (const [d, u] of Object.entries(raw.restores || {})) if (isDay(d) && isDay(u)) s.restores[d] = u;
+  return s;
+}
+let state;
+try { state = clean(JSON.parse(localStorage.getItem(KEY))); } catch {}
+state ||= { start: todayKey(), log: {}, restores: {}, letgo: '' };
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); }
+  catch { $('backupMsg').textContent = 'This browser is blocking storage, so ticks won’t be kept. Turn off private browsing.'; }
+}
+
+let today = todayKey(), view = today.slice(0, 7), sheetDay = null, result;
+
+const STICK = '<rect class="stick" x="8" y="20" width="4" height="32" rx="1"/>';
+const MATCH = {
+  kept: STICK + '<path class="fire" d="M10 1c2 6 7 9 7 15a7 7 0 0 1-14 0c0-4 2-5 3-8l2 3c0-4 1-7 2-10Z"/>',
+  restored: STICK + '<path class="cool" d="M10 1c2 6 7 9 7 15a7 7 0 0 1-14 0c0-4 2-5 3-8l2 3c0-4 1-7 2-10Z"/>',
+  missed: '<path class="burnt" d="M8 52V33l-5-9 3-2 6 10v20Z"/>',
+  fresh: STICK + '<ellipse class="head" cx="10" cy="17" rx="4.5" ry="6.5"/>',
+};
+const match = k => `<svg viewBox="0 0 20 54" aria-hidden="true">${MATCH[k]}</svg>`;
+
+function taskHTML(h, day) {
+  const info = result.days[day], on = info.done.includes(h.id), rest = info.restLeft[h.id];
+  const note = on ? 'Done'
+    : rest ? `Skipping uses 1 of ${plural(rest, 'rest day')} left`
+    : h.perWeek < 7 ? '<span class="must">No rest days left, needed today</span>' : 'Every day';
+  const mon = mondayOf(day), wk = WEEK.map((_, i) => (state.log[addDays(mon, i)] || []).includes(h.id));
+  return `<button class="task" data-h="${h.id}" aria-pressed="${on}"><span><b>${h.name}</b><small>${day === today ? note : on ? 'Done' : 'Not done'}</small>
+    <span class="week" aria-hidden="true">${wk.map(x => `<i class="${x ? 'on' : ''}"></i>`).join('')}<span>${wk.filter(Boolean).length} of ${h.perWeek} this week</span></span></span>
+    <span class="tick"><svg viewBox="0 0 24 24"><path d="M4 13l5 5L20 6"/></svg></span></button>`;
+}
+
+function renderStatus() {
+  const t = result.days[today];
+  let msg;
+  if (t.status === 'kept') {
+    const resting = HABITS.filter(h => !t.done.includes(h.id)).map(h => ({ gym: 'gym', read: 'reading' })[h.id]);
+    msg = resting.length ? `Today counts, with a rest day for ${list(resting)}` : 'All done. Today counts.';
+  } else {
+    const now = new Date(), mins = Math.ceil((new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now) / 6e4);
+    const time = mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}m`;
+    msg = `${t.missing.length} to go, ${time} left today`;
+  }
+  if ($('status').textContent !== msg) $('status').textContent = msg;
+}
+
+function render() {
+  result = compute(state, today);
+  const { days, streak, best, restoresLeft } = result, t = days[today];
+  document.body.classList.toggle('lit', t.status === 'kept');
+  $('count').textContent = streak;
+  $('count').classList.toggle('long', streak > 99);
+  $('unit').textContent = streak === 1 ? 'day' : 'days';
+  renderStatus();
+  [$('quoteText').textContent, $('quoteBy').textContent] = quoteFor(today);
+
+  const b = findBreak(state, today, result);
+  $('broken').hidden = !b || state.letgo === b.gap.at(-1);
+  if (b) {
+    $('brokenTitle').textContent = `Your ${b.lost}-day streak broke`;
+    $('brokenText').textContent = `You missed ${list(b.gap.map(d => fmt(d)))}. ` + (b.affordable
+      ? `You have ${plural(restoresLeft, 'restore')} left this month.`
+      : `Saving it takes ${plural(b.gap.length, 'restore')}, and you have ${restoresLeft} left this month.`);
+    $('restore').hidden = !b.affordable;
+    $('restore').textContent = `Use ${plural(b.gap.length, 'restore')}`;
+  }
+
+  const focus = document.activeElement?.dataset?.h, inSheet = $('sheet').open;
+  $('tasks').innerHTML = HABITS.map(h => taskHTML(h, today)).join('');
+  if (focus && !inSheet) $('tasks').querySelector(`[data-h=${focus}]`).focus();
+
+  $('sparesTitle').textContent = `${plural(restoresLeft, 'restore')} left`;
+  $('spareSticks').innerHTML = [0, 1, 2, 3, 4].map(i => match(i < restoresLeft ? 'fresh' : 'missed')).join('');
+
+  const [y, m] = view.split('-').map(Number), first = `${view}-01`;
+  $('month').textContent = fmt(first, { month: 'long', year: 'numeric' });
+  $('prev').disabled = view <= state.start.slice(0, 7);
+  $('next').disabled = view >= today.slice(0, 7);
+  let html = WEEK.map(w => `<span>${w}</span>`).join('');
+  html += '<span></span>'.repeat((toDate(first).getDay() + 6) % 7);
+  for (let i = 1, n = new Date(y, m, 0).getDate(); i <= n; i++) {
+    const d = `${view}-${String(i).padStart(2, '0')}`, st = days[d]?.status;
+    const label = { kept: 'kept', restored: 'restored', missed: 'missed', open: 'in progress' }[st] || 'no record';
+    html += `<button class="day${d === today ? ' today' : ''}${d < state.start ? ' pre' : ''}" data-d="${d}" aria-label="${fmt(d)}, ${label}"${st ? '' : ' disabled'}>${match(MATCH[st] ? st : 'fresh')}${i}</button>`;
+  }
+  $('cal').innerHTML = html;
+  $('best').textContent = `Longest streak: ${plural(best, 'day')}. Counting since ${fmt(state.start, { day: 'numeric', month: 'long', year: 'numeric' })}.`;
+}
+$('legend').innerHTML = [['kept', 'Kept'], ['restored', 'Restored'], ['missed', 'Missed'], ['fresh', 'To come']].map(([k, t]) => `<span>${match(k)}${t}</span>`).join('');
+
+function toggle(day, id) {
+  const before = result.days[today].status, done = new Set(state.log[day] || []);
+  done.has(id) ? done.delete(id) : done.add(id);
+  state.log[day] = [...done];
+  // Ticking a restored day until it counts by itself gives the restore back.
+  if (state.restores[day] && compute(state, today).days[day].status === 'kept') delete state.restores[day];
+  save(); render();
+  if (before !== 'kept' && result.days[today].status === 'kept') {
+    document.body.classList.remove('flare'); void document.body.offsetWidth; document.body.classList.add('flare');
+    navigator.vibrate?.([40, 60, 90]);
+  }
+}
+$('tasks').onclick = e => { const b = e.target.closest('[data-h]'); if (b && !rollover()) toggle(today, b.dataset.h); };
+
+function renderSheet() {
+  const info = result.days[sheetDay], editable = sheetDay === addDays(today, -1);
+  $('sheetTitle').textContent = fmt(sheetDay, { weekday: 'long', day: 'numeric', month: 'long' });
+  $('sheetText').textContent = { kept: `Kept. Streak was ${plural(info.streak, 'day')}.`, restored: 'Saved with a restore.', missed: 'Missed.', open: 'In progress.' }[info.status]
+    + (editable ? ' Forgot to log something? You can still tick yesterday.' : '');
+  $('sheetTasks').innerHTML = HABITS.map(h => taskHTML(h, sheetDay)).join('');
+  if (!editable) $('sheetTasks').querySelectorAll('button').forEach(b => b.disabled = true);
+}
+$('cal').onclick = e => {
+  const b = e.target.closest('[data-d]'); if (!b) return;
+  if (b.dataset.d === today) return $('tasks').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  sheetDay = b.dataset.d; renderSheet(); $('sheet').showModal();
+};
+$('sheetTasks').onclick = e => {
+  const b = e.target.closest('[data-h]'); if (!b || rollover()) return;
+  const id = b.dataset.h; toggle(sheetDay, id); renderSheet(); $('sheetTasks').querySelector(`[data-h=${id}]`).focus();
+};
+$('sheetClose').onclick = () => $('sheet').close();
+
+$('restore').onclick = () => {
+  if (rollover()) return;
+  const b = findBreak(state, today, result); if (!b?.affordable) return;
+  for (const d of b.gap) state.restores[d] = today;
+  save(); render(); scrollTo({ top: 0, behavior: 'smooth' });
+};
+$('letgo').onclick = () => { const b = findBreak(state, today, result); if (b) { state.letgo = b.gap.at(-1); save(); render(); } };
+const shift = n => { const [y, m] = view.split('-').map(Number); view = toKey(new Date(y, m - 1 + n, 1, 12)).slice(0, 7); render(); };
+$('prev').onclick = () => shift(-1);
+$('next').onclick = () => shift(1);
+
+$('share').onclick = async () => {
+  const t = result.days[today], done = HABITS.filter(h => t.done.includes(h.id)).map(h => h.name.toLowerCase());
+  const text = `I'm on a ${result.streak}-day streak. ` + (done.length ? `Done today: ${list(done)}.` : 'Nothing ticked yet today, so hold me to it.');
+  try {
+    if (navigator.share) return await navigator.share({ text });
+    await navigator.clipboard.writeText(text); $('share').textContent = 'Copied';
+  } catch (e) { if (e.name !== 'AbortError') $('share').textContent = 'Couldn’t share'; else return; }
+  setTimeout(() => $('share').textContent = 'Share streak', 2000);
+};
+
+$('export').onclick = async () => {
+  const file = new File([JSON.stringify(state, null, 1)], `teeli-backup-${today}.json`, { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  $('backupMsg').textContent = `Saving ${file.name} to your downloads.`;
+};
+let incoming;
+$('import').onclick = () => $('file').click();
+$('file').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { incoming = clean(JSON.parse(await f.text())); } catch { incoming = null; }
+  if (!incoming) { $('backupMsg').textContent = 'That file isn’t a Teeli backup. Choose one named teeli-backup.'; return; }
+  const r = compute(incoming, today);
+  $('askText').textContent = `The backup starts on ${fmt(incoming.start)} and has a ${r.streak}-day streak. It replaces everything on this phone.`;
+  $('ask').showModal();
+};
+$('askYes').onclick = () => { state = incoming; view = today.slice(0, 7); save(); render(); $('ask').close(); $('backupMsg').textContent = 'Backup loaded.'; };
+$('askNo').onclick = () => $('ask').close();
+
+// A new day can begin while the app is open.
+function rollover() {
+  if (todayKey() === today) return false;
+  if (view === today.slice(0, 7)) view = todayKey().slice(0, 7);
+  today = todayKey(); $('sheet').close(); render(); return true;
+}
+const tick = () => { if (!rollover()) renderStatus(); };
+document.addEventListener('visibilitychange', () => document.hidden || tick());
+setInterval(tick, 20000);
+
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+if (!standalone) {
+  $('install').hidden = false;
+  $('installText').textContent = /iPhone|iPad/.test(navigator.userAgent)
+    ? 'In Safari, tap Share, then Add to Home Screen. Do this before you start ticking, because the installed app keeps its own history.'
+    : 'In Chrome, open the ⋮ menu and choose Add to Home screen or Install app.';
+  let prompt;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; $('installBtn').hidden = false; });
+  $('installBtn').onclick = async () => { await prompt?.prompt(); $('installBtn').hidden = true; };
+  addEventListener('appinstalled', () => $('install').hidden = true);
+}
+save(); render();
+navigator.storage?.persist?.().catch(() => {});
+if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(console.warn);
