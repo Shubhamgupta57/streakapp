@@ -25,7 +25,7 @@ function showTab(t) {
   $('share').hidden = t !== 'today';
   renderJournal(); scrollTo(0, 0);
 }
-$('tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { rollover(); noteBook = null; noteScreen = 'list'; showTab(b.dataset.tab); } };
+$('tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { rollover(); noteBook = null; noteScreen = 'list'; gymHome(); showTab(b.dataset.tab); } };
 
 // ---- Gym ----
 // gymDay (in app.js) is the date being logged. Everything on the page is for that date.
@@ -98,11 +98,15 @@ function renderGym() {
   $('dayPick').value = gymDay; $('dayPick').max = today; $('dayNext').disabled = isToday;
   const plan = state.plans[planId];
   $('planTitle').textContent = plan.name;
-  $('exercises').innerHTML = plan.list.filter(x => state.exercises[x]).map(x => {
+  const shown = plan.list.filter(x => state.exercises[x]), groups = [...new Set(shown.map(groupOf))]; // kept together by muscle group
+  if (shown.some(x => !guideFor(x) && state.exercises[x].g !== 'none')) loadGuide(); // look for pictures of your own exercises
+  const rows = shown.map(x => {
     const now = liftOn(x, gymDay), last = lastLift(x, gymDay), ch = now && last && changeText(now.sets, last.sets);
-    return `<button class="ex" data-x="${x}"><span><b>${esc(exName(x))}</b><small>${last ? `Last time ${setsText(last.sets)}` : 'Not logged before'}</small>${now ? `<small class="now">${isToday ? 'Today' : fmt(gymDay, { day: 'numeric', month: 'short' })} ${setsText(now.sets)}</small>` : ''}</span>
-      <em class="${ch?.up ? 'up' : ''}">${ch ? ch.text : now ? 'Logged' : 'Log'}</em></button>`;
-  }).join('') || '<p>No exercises yet. Say or type one above, or use Edit day.</p>';
+    return [groupOf(x), `<div class="exRow">${picButton(x)}<button class="ex" data-x="${x}"><span><b>${esc(exName(x))}</b><small>${last ? `Last time ${setsText(last.sets)}` : 'Not logged before'}</small>${now ? `<small class="now">${isToday ? 'Today' : fmt(gymDay, { day: 'numeric', month: 'short' })} ${setsText(now.sets)}</small>` : ''}</span>
+      <em class="${ch?.up ? 'up' : ''}">${ch ? ch.text : now ? 'Logged' : 'Log'}</em></button></div>`];
+  });
+  $('exercises').innerHTML = groups.map(g => (groups.length > 1 ? `<h3>${g}</h3>` : '') + rows.filter(r => r[0] === g).map(r => r[1]).join('')).join('')
+    || '<p>No exercises yet. Say or type one above, or add some from the exercise guide.</p>';
   // The dashboard only lets today and yesterday be ticked, so the same goes here.
   const h = gymHabit(), any = lifts().some(l => l.day === gymDay), ticked = h && state.log[gymDay]?.includes(h.id), open = gymDay >= addDays(today, -1);
   $('finish').hidden = !h || !any || ticked || !open;
@@ -124,7 +128,7 @@ function renderGym() {
 $('plans').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; if (b.dataset.p) { planId = b.dataset.p; renderGym(); } else openPlan(null); };
 $('gymPrev').onclick = () => { gymMonth = monthsFrom(gymMonth, -1); renderGym(); };
 $('gymNext').onclick = () => { gymMonth = monthsFrom(gymMonth, 1); renderGym(); };
-$('exercises').onclick = e => { const b = e.target.closest('[data-x]'); if (b) { rollover(); openLift({ ex: b.dataset.x, day: gymDay }); } };
+$('exercises').onclick = e => { const p = e.target.closest('[data-how]'); if (p) { const g = guideFor(p.dataset.how); if (g) openHow(g.id, p.dataset.how); else openGuide(p.dataset.how); return; } const b = e.target.closest('[data-x]'); if (b) { rollover(); openLift({ ex: b.dataset.x, day: gymDay }); } };
 $('dayPrev').onclick = () => goToDay(addDays(gymDay, -1));
 $('dayNext').onclick = () => { if (gymDay < today) goToDay(addDays(gymDay, 1)); };
 $('dayPick').onclick = e => { try { e.target.showPicker?.(); } catch {} };
@@ -281,9 +285,9 @@ $('planForm').onsubmit = e => {
   const rows = planEdit.rows.map(r => ({ ...r, name: tidy(r.name) })).filter(r => r.name);
   const clash = rows.find(r => r.ex && Object.entries(state.exercises).some(([id, x]) => id !== r.ex && x.name.toLowerCase() === r.name.toLowerCase() && exName(r.ex) !== r.name));
   if (clash) { $('planMsg').textContent = `You already have an exercise called ${clash.name}. Remove this row and add that one.`; return; }
-  const list = rows.map(r => { if (!r.ex) return exerciseFor(r.name); if (exName(r.ex) !== r.name) state.exercises[r.ex] = { name: r.name, at: now }; return r.ex; });
+  const list = rows.map(r => { if (!r.ex) return exerciseFor(r.name); if (exName(r.ex) !== r.name) state.exercises[r.ex] = { ...state.exercises[r.ex], name: r.name, at: now }; return r.ex; });
   const id = planEdit.id || newId('p'), old = state.plans[id];
-  state.plans[id] = { name, order: old ? old.order : Math.max(0, ...Object.values(state.plans).map(p => p.order)) + 1, list: [...new Set(list)], gone: false, at: now };
+  state.plans[id] = { name, order: old ? old.order : Math.max(0, ...Object.values(state.plans).map(p => p.order)) + 1, list: [...new Set(list)], gone: false, v: 1, at: now };
   planId = id; save(); render(); $('plan').close();
 };
 $('planDelete').onclick = e => {

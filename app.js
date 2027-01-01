@@ -32,7 +32,7 @@ function clean(raw) { // returns a safe state, or null if this isn't one
 }
 let state;
 try { state = clean(JSON.parse(localStorage.getItem(KEY))); } catch {}
-state ||= { start: todayKey(), log: {}, restores: {}, at: {}, trips: {}, habits: structuredClone(STARTER_HABITS), letgo: '', ...starterJournal() };
+state ||= { start: todayKey(), log: {}, restores: {}, at: {}, trips: {}, habits: structuredClone(STARTER_HABITS), letgo: '', ...growPlans(starterJournal()) };
 function store() {
   try { localStorage.setItem(KEY, JSON.stringify(state)); }
   catch { $('backupMsg').textContent = 'This browser is blocking storage, so ticks won’t be kept. Turn off private browsing.'; }

@@ -21,3 +21,6 @@ Keep the same web address afterwards. History is tied to it.
 - Activities are edited in the app. The starting four, milestones and the 5 restores are at the top of `streak.js`.
 - Daily quotes are in `quotes.js`.
 - After any edit, bump `VERSION` in `sw.js` so phones fetch the new files.
+
+## Exercise drawings
+[Exercise data by RepDB (repdb.co)](https://repdb.co), free tier. The drawings in `guide/` and the text in `guide-core.js` belong to RepDB and are used here inside the app under [their licence](https://github.com/sergei-argutin/exercise-dataset/blob/main/LICENSE-DATA.md). Don't republish them as a dataset.

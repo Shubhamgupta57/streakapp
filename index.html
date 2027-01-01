@@ -99,7 +99,8 @@
 </div>
 
 <main id="view-gym" class="view" hidden>
-  <h1>Gym record</h1>
+<div id="gym-main">
+  <div class="head2"><h1>Gym record</h1><button id="openGuide">Exercise guide</button></div>
   <div id="week">
     <div class="monthbar"><button id="weekPrev" aria-label="Week before">‹</button><div><h2 id="weekTitle"></h2><small id="weekDates"></small></div><button id="weekNext" aria-label="Week after">›</button></div>
     <div id="weekMode" class="two"><button data-mode="days">By day</button><button data-mode="versus" id="versusBtn"></button></div>
@@ -131,6 +132,32 @@
     <h3 id="progressHead">Progress by exercise</h3>
     <div id="progress"></div>
   </section>
+</div>
+<div id="gym-how" hidden>
+  <button class="back" id="howBack">‹ Back</button>
+  <h1 id="howTitle"></h1>
+  <div id="howPic"></div>
+  <button id="howPause">Pause</button>
+  <p id="howMuscles"></p>
+  <div id="howMine"><button class="primary wide" id="howLog">Log this exercise</button></div>
+  <h3>How to do it</h3><ol id="howSteps"></ol>
+  <h3 id="howTipsHead">Good form</h3><ul id="howTips"></ul>
+  <div id="howAdd"><h3>Add it to a day</h3><div id="howPlans"></div></div>
+  <button id="howChange" class="wide">Wrong picture? Choose another</button>
+  <p class="credit">Use this as a reminder, not as medical advice. <a href="https://repdb.co" rel="noopener" target="_blank">Exercise data by RepDB (repdb.co)</a></p>
+</div>
+<div id="gym-guide" hidden>
+  <button class="back" id="guideBack">‹ Back</button>
+  <h1 id="guideTitle"></h1>
+  <p id="guideSub"></p>
+  <form id="guideForm"><label for="guideFind">Search</label><input id="guideFind" type="search" autocomplete="off" enterkeyhint="search" placeholder="Calf raise, biceps, dumbbell"></form>
+  <button id="guideNone" class="wide">Use no picture</button>
+  <p id="guideState" role="status"></p>
+  <button id="guideRetry" hidden>Try again</button>
+  <div id="guideRows"></div>
+  <button id="guideMore" class="wide">Show more</button>
+  <p class="credit"><a href="https://repdb.co" rel="noopener" target="_blank">Exercise data by RepDB (repdb.co)</a></p>
+</div>
 </main>
 
 <main id="view-notes" class="view" hidden>
@@ -230,7 +257,9 @@
 <script src="config.js"></script>
 <script src="gym.js"></script>
 <script src="cloud.js"></script>
+<script src="guide-core.js"></script>
 <script src="app.js"></script>
 <script src="journal.js"></script>
+<script src="guide.js"></script>
 </body>
 </html>

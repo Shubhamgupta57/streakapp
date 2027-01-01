@@ -192,4 +192,17 @@ body.writing #tabs{display:none}
 .versus{border-bottom:2px solid var(--line);padding:11px 0 12px}.versus div{display:flex;justify-content:space-between;gap:12px;font-weight:600}.versus b{font-weight:600;overflow-wrap:anywhere}.versus em{flex:none;font-style:normal;color:var(--soft)}.versus em.up{color:var(--yellow)}
 .versus span{display:flex;align-items:center;gap:8px;height:20px;font-size:14px;white-space:nowrap}.versus i{height:11px;border-radius:0 5px 5px 0;background:var(--yellow);flex:none}.versus .old{color:var(--soft);margin-top:4px}.versus .old i{background:#6a635b}
 #logHead{margin-top:8px}
+.exRow{display:grid;grid-template-columns:60px minmax(0,1fr);gap:12px;align-items:center;border-bottom:2px solid var(--line)}.exRow .ex{border:0}
+.pic{width:60px;height:60px;min-height:0;padding:0;border:0;border-radius:10px;overflow:hidden;background:#dbf1fd;display:grid;place-items:center;flex:none}.pic img{width:100%;height:100%;object-fit:cover;display:block}
+.pic>svg{width:30px;fill:none;stroke:#36546a;stroke-width:2;stroke-linecap:round}
+#exercises h3{margin:20px 0 0;color:var(--yellow)}#exercises h3:first-child{margin-top:8px}
+.guide{display:grid;grid-template-columns:60px minmax(0,1fr) auto}.guide .pic{margin:0}
+#gym-how h1,#gym-guide h1{margin:8px 0 4px;overflow-wrap:anywhere}#gym-guide form{margin-top:12px}#gym-guide label{font-weight:600}
+#howPic{position:relative;aspect-ratio:1;max-height:360px;width:100%;margin:12px 0 0;border-radius:14px;overflow:hidden;background:#dbf1fd}#howPic img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#howPic img+img{animation:rep 3.2s ease-in-out infinite}#howPic.paused img+img{animation-play-state:paused}#howPic.failed::after{content:"This picture needs internet the first time.";position:absolute;inset:0;display:grid;place-items:center;padding:20px;text-align:center;color:#123;background:#dbf1fd}#howPic.failed+button{display:none}
+@keyframes rep{0%,32%{opacity:0}46%,82%{opacity:1}96%,100%{opacity:0}}
+#howPause{margin-top:10px;border-color:var(--line)}#howMuscles{margin-top:14px}#howMuscles b{color:var(--ink);font-weight:600}
+#gym-how ol,#gym-how ul{margin:6px 0 0;padding-left:24px}#gym-how li{margin-bottom:8px;line-height:1.45}#gym-how li::marker{color:var(--yellow);font-weight:600}
+#howPlans{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.credit{font-size:14px;margin-top:22px}.credit a{color:inherit}
+@media(prefers-reduced-motion:reduce){#howPic{aspect-ratio:2;display:flex}#howPic img{position:static;width:50%}#howPic.still img{width:100%}#howPause{display:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

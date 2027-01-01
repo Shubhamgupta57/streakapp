@@ -12,6 +12,30 @@ const STARTERS = [
   ['upb', 'Upper B', ['Bench press', 'Seated cable row', 'Lateral raise']],
   ['lob', 'Lower B', ['Leg press', 'Leg curl', 'Calf raise']],
 ];
+// The split grew once. This adds the new exercises to days saved before that, a single time per day
+// (marked by `v`), and never takes anything away. `at` moves by one so real edits elsewhere still win.
+const ADDED = { exdec: 'Decline dumbbell press', exche: 'Chest press', exbic: 'Biceps curl', extri: 'Triceps pushdown', excru: 'Cable crunch', exleg: 'Lying leg raise' };
+const GROWN = {
+  upa: ['upa1', 'exdec', 'exche', 'upa2', 'upb2', 'upa3', 'exbic', 'extri'],
+  loa: ['loa1', 'loa2', 'loa3', 'lob2', 'lob3', 'excru', 'exleg'],
+  upb: ['upb1', 'exche', 'upa2', 'upb2', 'upb3', 'exbic', 'extri'],
+  lob: ['lob1', 'loa3', 'lob2', 'lob3', 'excru', 'exleg'],
+};
+function growPlans(j) {
+  const names = { ...ADDED, ...Object.fromEntries(Object.entries(starterJournal().exercises).map(([id, x]) => [id, x.name])) };
+  for (const [id, want] of Object.entries(GROWN)) {
+    const p = j.plans[id]; if (!p || p.v || p.gone) continue;
+    const ids = want.map(x => {
+      if (j.exercises[x]) return x;
+      const same = Object.keys(j.exercises).find(k => j.exercises[k].name.toLowerCase() === names[x].toLowerCase());
+      if (!same) j.exercises[x] = { name: names[x], at: 0 };
+      return same || x;
+    });
+    const untouched = p.list.join() === STARTERS.find(s => s[0] === id)[2].map((_, n) => `${id}${n + 1}`).join();
+    p.list = [...new Set(untouched ? ids : [...p.list, ...ids])].slice(0, LIMITS.perPlan); p.v = 1; p.at++;
+  }
+  return j;
+}
 function starterJournal() {
   const j = { plans: {}, exercises: {}, lifts: {}, notes: {} };
   STARTERS.forEach(([id, name, list], i) => {
@@ -27,14 +51,14 @@ function cleanJournal(raw, isDay) {
   const ok = id => /^[a-z][a-z0-9]{0,30}$/.test(id), at = x => Number.isFinite(x.at) ? x.at : 0;
   const str = (s, n) => typeof s === 'string' ? s.slice(0, n) : '';
   const each = (k, f) => { for (const [id, x] of Object.entries(raw[k] || {})) if (x && typeof x === 'object') f(id, x); };
-  each('exercises', (id, x) => { const name = str(x.name, LIMITS.exercise).trim(); if (ok(id) && name) out.exercises[id] = { name, at: at(x) }; });
+  each('exercises', (id, x) => { const name = str(x.name, LIMITS.exercise).trim(); if (ok(id) && name) out.exercises[id] = { name, ...(/^[a-z0-9-]{1,60}$/.test(x.g) && { g: x.g }), at: at(x) }; });
   each('plans', (id, x) => { const name = str(x.name, LIMITS.planName).trim();
-    if (ok(id) && name) out.plans[id] = { name, order: +x.order || 0, list: Array.isArray(x.list) ? [...new Set(x.list)].filter(e => typeof e === 'string' && ok(e)).slice(0, LIMITS.perPlan) : [], gone: !!x.gone, at: at(x) }; });
+    if (ok(id) && name) out.plans[id] = { name, order: +x.order || 0, list: Array.isArray(x.list) ? [...new Set(x.list)].filter(e => typeof e === 'string' && ok(e)).slice(0, LIMITS.perPlan) : [], gone: !!x.gone, v: x.v ? 1 : 0, at: at(x) }; });
   each('lifts', (_, x) => { if (isDay(x.day) && ok(String(x.ex)) && Array.isArray(x.sets))
     out.lifts[`${x.day}_${x.ex}`] = { day: x.day, ex: x.ex, plan: ok(String(x.plan)) ? x.plan : '', sets: x.sets.filter(validSet).slice(0, LIMITS.sets).map(s => [s[0], s[1]]), at: at(x) }; });
   each('notes', (id, x) => { if (ok(id) && isDay(x.day)) out.notes[id] = { day: x.day, book: str(x.book, LIMITS.book), text: str(x.text, LIMITS.text), take: str(x.take, LIMITS.take), gone: !!x.gone, at: at(x) }; });
   if (!Object.keys(out.plans).length) Object.assign(out, { plans: starterJournal().plans, exercises: { ...starterJournal().exercises, ...out.exercises } });
-  return out;
+  return growPlans(out);
 }
 function mergeJournal(a, b) {
   const out = {};
@@ -115,4 +139,4 @@ function likeness(a, b) { // 0 to 1, forgiving of small spelling and hearing sli
   for (const p of x) { const i = y.indexOf(p); if (i >= 0) { hit++; y.splice(i, 1); } }
   return total ? 2 * hit / total : 0;
 }
-if (typeof module !== 'undefined') module.exports = { starterJournal, cleanJournal, mergeJournal, parseLift, setsText, changeText, topSet, likeness };
+if (typeof module !== 'undefined') module.exports = { starterJournal, growPlans, cleanJournal, mergeJournal, parseLift, setsText, changeText, topSet, likeness };
