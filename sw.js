@@ -1,6 +1,6 @@
 // Change VERSION whenever you edit the app, so phones pick up the new files.
-const VERSION = 'ember-18';
-const FILES = ['./', 'index.html', 'app.css', 'app.js', 'streak.js', 'quotes.js', 'config.js', 'gym.js', 'cloud.js', 'journal.js', 'guide-core.js', 'guide.js', 'manifest.webmanifest',
+const VERSION = 'ember-19';
+const FILES = ['./', 'index.html', 'app.css', 'app.js', 'streak.js', 'quotes.js', 'config.js', 'gym.js', 'logs.js', 'cloud.js', 'journal.js', 'guide-core.js', 'guide.js', 'extras.js', 'manifest.webmanifest',
   'fonts/bowlby.woff2', 'fonts/quicksand.woff2', 'fonts/hind-400.woff2', 'fonts/hind-600.woff2',
   'icons/rings-192.png', 'icons/rings-512.png', 'icons/rings-180.png'];
 // Exercise drawings. They rarely change, so they live in a cache of their own that updates don't clear.
@@ -25,4 +25,13 @@ self.addEventListener('fetch', e => {
   }
   if (new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(caches.open(VERSION).then(c => c.match(e.request, { ignoreSearch: true })).then(r => r || fetch(e.request)));
+});
+// The daily reminder.
+self.addEventListener('push', e => {
+  let m = {}; try { m = e.data.json(); } catch {}
+  e.waitUntil(self.registration.showNotification(m.title || 'Ember', { body: m.body || 'Today still counts.', icon: 'icons/rings-192.png', badge: 'icons/rings-192.png', tag: 'ember-daily' }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(w => w[0] ? w[0].focus() : self.clients.openWindow('./')));
 });

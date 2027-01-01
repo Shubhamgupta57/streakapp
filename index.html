@@ -36,6 +36,15 @@
     <div class="row"><button class="primary" id="restore"></button><button id="letgo">Start fresh</button></div>
   </section>
 
+  <section id="review" hidden>
+    <div class="monthbar"><button id="reviewPrev" aria-label="Week before">‹</button><div><h2 id="reviewTitle"></h2><small id="reviewDates"></small></div><button id="reviewNext" aria-label="Week after">›</button></div>
+    <div id="reviewBody"></div>
+    <p id="reviewPast"></p>
+    <form id="reviewForm"><label for="reviewPlan">What will you do differently next week?</label><textarea id="reviewPlan" rows="2" maxlength="300" placeholder="Read before breakfast, not at night"></textarea><button class="primary">Save</button></form>
+    <p id="reviewMsg" role="status"></p>
+    <button id="reviewClose">Close review</button>
+  </section>
+
   <figure id="quote"><blockquote id="quoteText"></blockquote><figcaption id="quoteBy"></figcaption></figure>
 
   <section>
@@ -67,6 +76,7 @@
     <button id="thisMonth">Back to this month</button>
     <p class="legend" id="legend"></p>
     <p id="best"></p>
+    <button id="openReview">See this week’s review</button>
   </section>
 
   <section id="install" hidden>
@@ -75,7 +85,15 @@
     <button class="primary" id="installBtn" hidden>Install app</button>
   </section>
 
-  <details id="dataBox"><summary><span>Cloud save and backup</span><small id="cloudShort">On this phone only</small></summary>
+  <details id="remindBox" class="fold"><summary><span>Daily reminder</span><small id="remindShort">Off</small></summary>
+  <div>
+    <p id="remindText" role="status"></p>
+    <label for="remindTime">Time</label><input id="remindTime" type="time" value="21:00">
+    <button class="primary" id="remindOn">Turn on reminders</button>
+    <div class="row" id="remindRow" hidden><button id="remindTest">Send a test</button><button id="remindOff">Turn off</button></div>
+  </div>
+  </details>
+  <details id="dataBox" class="fold"><summary><span>Cloud save and backup</span><small id="cloudShort">On this phone only</small></summary>
   <div id="cloud" hidden>
     <h3>Cloud save</h3>
     <p id="cloudText" role="status"></p>
@@ -161,9 +179,31 @@
 </main>
 
 <main id="view-notes" class="view" hidden>
+  <div id="noteKinds" class="three"><button data-kind="read">Reading</button><button data-kind="career">Career</button><button data-kind="comm">Communication</button></div>
+  <div id="topics" hidden>
+    <div id="pasteBox"><button class="primary wide" id="paste">Paste from Claude</button><div id="pasteField" hidden><label for="pasteText">Ember note</label><textarea id="pasteText" rows="4"></textarea></div><p id="pasteNote" role="status"></p></div>
+    <button class="wide" id="topicAdd"></button>
+    <button id="topicUnfinished" class="unfinished" hidden><b>Unfinished note</b><small id="topicUnfinishedText"></small></button>
+    <div id="fixBox"><h2>Keep working on</h2><ol id="fixRows"></ol></div>
+    <label for="topicFind">Search</label><input id="topicFind" type="search" autocomplete="off" placeholder="A word or a topic">
+    <div class="monthbar" id="topicMonthBar"><button type="button" id="topicPrev" aria-label="Previous month">‹</button><h2 id="topicMonth"></h2><button type="button" id="topicNext" aria-label="Next month">›</button></div>
+    <p id="topicCount" role="status"></p>
+    <div id="topicRows"></div>
+  </div>
+  <form id="topicWrite" class="writer" novalidate hidden>
+    <div class="head2"><button type="button" class="back" id="topicBack">‹ Back</button><button class="primary">Save</button></div>
+    <h1 id="topicHead" tabindex="-1"></h1>
+    <p id="topicMsg" role="status"></p>
+    <label for="topicDay">Day</label><input id="topicDay" type="date">
+    <label for="topicName" id="topicNameLabel"></label><input id="topicName" maxlength="120" autocomplete="off">
+    <label for="topicText" id="topicTextLabel"></label><textarea id="topicText" rows="5" maxlength="5000"></textarea>
+    <div id="takeField"><label for="topicTake" id="topicTakeLabel"></label><textarea id="topicTake" rows="4" maxlength="5000"></textarea></div>
+    <div id="linkField"><label for="topicLink">Link, if you have one</label><input id="topicLink" type="url" inputmode="url" autocomplete="off" autocapitalize="off" placeholder="https://"></div>
+    <button class="primary">Save note</button><button type="button" class="danger" id="topicDelete"></button>
+  </form>
   <div id="shelf">
     <div class="head2"><h1>Reading notes</h1><button class="primary" id="noteAdd">Add note</button></div>
-    <button id="unfinished" hidden><b>Unfinished note</b><small id="unfinishedText"></small></button>
+    <button id="unfinished" class="unfinished" hidden><b>Unfinished note</b><small id="unfinishedText"></small></button>
     <div id="nowReading" hidden><small>Reading now</small><h2 id="nowTitle"></h2><p id="nowSub"></p><p id="nowTake"></p><div class="two"><button id="nowAdd" class="primary"></button><button id="nowOpen">See all days</button></div></div>
     <label for="noteFind">Search</label><input id="noteFind" type="search" autocomplete="off" placeholder="A word or a book">
     <div id="noteMode" class="two"><button data-mode="books">By book</button><button data-mode="dates">By date</button></div>
@@ -189,7 +229,7 @@
     <div class="two"><button id="readPrev">‹ Earlier day</button><button id="readNext">Later day ›</button></div>
     <button class="wide" id="readEdit">Edit note</button>
   </div>
-  <form id="write" novalidate hidden>
+  <form id="write" class="writer" novalidate hidden>
     <div class="head2"><button type="button" class="back" id="writeBack">‹ Back</button><button class="primary">Save</button></div>
     <h1 id="noteHead" tabindex="-1"></h1>
     <p id="noteMsg" role="status"></p>
@@ -220,8 +260,9 @@
 <nav id="tabs" aria-label="Sections">
   <button data-tab="today" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.500 2c1 5 8 8 8 13a8.500 7.500 0 0 1-17 0c0-3 2-5 3-7 .6 1.500 1.200 2 2 2.500C8 7.500 9.500 4.500 12.500 2Z"/></svg>Dashboard</button>
   <button data-tab="gym"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14M3.500 8v8M17 5v14M20.500 8v8M7 12h10"/></svg>Gym record</button>
-  <button data-tab="notes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-2-2-5-2.500-9-2.500V18c4 0 7 .5 9 2.500 2-2 5-2.500 9-2.500V3.500C17 3.500 14 4 12 6Zm0 0v14"/></svg>Reading notes</button>
+  <button data-tab="notes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-2-2-5-2.500-9-2.500V18c4 0 7 .5 9 2.500 2-2 5-2.500 9-2.500V3.500C17 3.500 14 4 12 6Zm0 0v14"/></svg>Notes</button>
 </nav>
+<div id="restBar" class="rest" hidden></div>
 <dialog id="lift"><form id="liftForm" novalidate>
   <h2 id="liftTitle" tabindex="-1" autofocus></h2>
   <p id="liftHeard"><span id="liftHeardText"></span> <button type="button" id="liftNew">Use as a new exercise</button></p>
@@ -230,6 +271,7 @@
   <p id="liftLast"></p>
   <div id="sets"></div>
   <button type="button" id="addSet">Add set</button>
+  <div class="rest"></div>
   <p id="liftHint" role="status"></p>
   <button class="primary">Save</button><button type="button" id="liftChart">See progress</button><button type="button" class="danger" id="liftDelete">Delete this entry</button><button type="button" id="liftClose">Cancel</button>
 </form></dialog>
@@ -256,10 +298,12 @@
 <script src="streak.js"></script>
 <script src="config.js"></script>
 <script src="gym.js"></script>
+<script src="logs.js"></script>
 <script src="cloud.js"></script>
 <script src="guide-core.js"></script>
 <script src="app.js"></script>
 <script src="journal.js"></script>
 <script src="guide.js"></script>
+<script src="extras.js"></script>
 </body>
 </html>

@@ -82,7 +82,7 @@ const Cloud = (() => {
     running = true; hooks.status('saving');
     try {
       do { again = false; await (navigator.locks ? navigator.locks.request('ember-sync', () => session() && exchange()) : exchange()); } while (again);
-      hooks.status(session() ? 'saved' : 'out');
+      hooks.status(session() ? 'saved' : 'out'); if (typeof syncReminder === 'function') syncReminder();
     } catch (e) {
       console.warn('Cloud save:', e.message);
       hooks.status(e.signedOut ? 'expired' : e.status || e.unreadable ? 'error' : 'offline', e.message);
@@ -90,6 +90,8 @@ const Cloud = (() => {
   }
   return {
     enabled, session, sync,
+    // One signed-in request. `open` skips the sign-in, for public addresses.
+    async api(path, { open, ...o } = {}) { return call(path, { ...o, ...(!open && { token: await token() }) }); },
     start(h) { hooks = h; },
     changed() { if (enabled && session()) { hooks.status('saving'); clearTimeout(timer); timer = setTimeout(sync, 1200); } },
     async signIn(email, password) { keep(await call('/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify({ email, password }) })); await sync(); },

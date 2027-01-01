@@ -17,6 +17,11 @@ Keep the same web address afterwards. History is tied to it.
 2. Authentication > Users > Add user: create your login, with auto-confirm on. Then turn off new sign-ups in the sign-in settings.
 3. Put the project URL and the publishable key in `config.js`. Never use a secret key there.
 
+## Daily reminder (optional)
+1. Run `supabase/reminders.sql` in the SQL Editor.
+2. Edge Functions > Deploy a new function > Via Editor. Name it `ember`, paste `supabase/functions/ember/index.ts`, deploy, then turn off Verify JWT in its settings.
+3. In Ember, opened from the home screen, turn on Daily reminder.
+
 ## Change it
 - Activities are edited in the app. The starting four, milestones and the 5 restores are at the top of `streak.js`.
 - Daily quotes are in `quotes.js`.

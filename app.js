@@ -178,6 +178,7 @@ function render() {
   $('cal').innerHTML = html;
   renderLegend();
   if (typeof renderJournal === 'function') renderJournal();
+  if (typeof renderReview === 'function') renderReview();
   $('best').textContent = `Longest streak: ${plural(best, 'day')}. Counting since ${fmt(state.start, { day: 'numeric', month: 'long', year: 'numeric' })}.`;
 }
 const renderLegend = () => $('legend').innerHTML = [['kept', 'Kept'], ['restored', 'Restored'], ['missed', 'Missed'], ['holiday', 'Holiday'], ...(Object.values(result.days).some(d => d.status === 'rest') ? [['rest', 'Rest']] : []), ['next', 'To come']].map(([k, t]) => `<span>${dayIcon(k)}${t}</span>`).join('');

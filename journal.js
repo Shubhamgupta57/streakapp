@@ -297,7 +297,8 @@ $('planDelete').onclick = e => {
 
 // ---- Reading notes ----
 let noteMonth = today.slice(0, 7), noteId = null, noteMode = 'books', noteBook = null, reading = null, noteScreen = 'list';
-const notes = () => Object.entries(state.notes).filter(([, n]) => !n.gone).map(([id, n]) => ({ id, ...n })).sort((a, b) => a.day !== b.day ? (a.day < b.day ? 1 : -1) : b.id < a.id ? -1 : 1);
+let noteKind = 'read';
+const notes = (kind = 'read') => Object.entries(state.notes).filter(([, n]) => !n.gone && kindOf(n) === kind).map(([id, n]) => ({ id, ...n })).sort((a, b) => a.day !== b.day ? (a.day < b.day ? 1 : -1) : b.id < a.id ? -1 : 1);
 const bookKey = n => tidy(n.book).toLowerCase(); // so "atomic habits" and "Atomic Habits" are one book
 const inBook = key => notes().filter(n => bookKey(n) === key);
 // The best-written spelling: most capitals, then the latest one used.
@@ -311,7 +312,10 @@ function renderNotes() {
   const book = noteBook !== null && inBook(noteBook);
   if (book && !book.length) noteBook = null;
   const list = noteScreen === 'list';
-  $('read').hidden = noteScreen !== 'read'; $('write').hidden = noteScreen !== 'write';
+  $('read').hidden = noteScreen !== 'read'; $('write').hidden = noteScreen !== 'write'; $('topicWrite').hidden = noteScreen !== 'topic';
+  for (const b of $('noteKinds').children) b.setAttribute('aria-pressed', b.dataset.kind === noteKind);
+  const other = noteKind !== 'read'; $('noteKinds').hidden = !list || noteBook !== null; $('topics').hidden = !list || !other;
+  if (list && other) { $('shelf').hidden = $('book').hidden = true; return renderTopics(); }
   $('shelf').hidden = !list || noteBook !== null; $('book').hidden = !list || noteBook === null;
   if (!list) return;
   if (noteBook !== null) {
@@ -359,7 +363,7 @@ $('bookForm').onsubmit = e => {
   for (const n of inBook(noteBook)) Object.assign(state.notes[n.id], { book: name, at: Date.now() });
   noteBook = name.toLowerCase(); $('bookEdit').open = false; save(); render(); scrollTo(0, 0);
 };
-const showScreen = s => { noteScreen = s; document.body.classList.toggle('writing', s === 'write'); renderNotes(); scrollTo(0, 0); };
+const showScreen = s => { noteScreen = s; document.body.classList.toggle('writing', s === 'write' || s === 'topic'); renderNotes(); scrollTo(0, 0); };
 // Reading one day. Earlier and Later move through the same book.
 function openRead(id) {
   reading = id; const n = state.notes[id], list = inBook(bookKey(n)), i = list.findIndex(x => x.id === id);
@@ -436,8 +440,9 @@ $('noteDelete').onclick = e => twoTap(e.currentTarget, noteId ? 'Tap again to de
 });
 // Called by toggle() when something is ticked. Waits for a milestone popup to close first.
 function afterTick(day, id, celebrating) {
-  if (!isReading(id) || notes().some(n => n.day === day)) return;
-  const open = () => { if (!document.querySelector('dialog[open]:not(#sheet)') && state.log[day]?.includes(id)) { $('sheet').close(); openNote(null, day); } };
+  const kind = isReading(id) ? 'read' : isCareer(id) ? 'career' : '';
+  if (!kind || notes(kind).some(n => n.day === day)) return;
+  const open = () => { if (!document.querySelector('dialog[open]:not(#sheet)') && state.log[day]?.includes(id)) { $('sheet').close(); if (kind === 'career') openTopic('career', null, day); else { noteKind = 'read'; openNote(null, day); } } };
   if (celebrating) $('party').addEventListener('close', open, { once: true }); else setTimeout(open, 450);
 }
 function renderJournal() { if (tab === 'gym') renderGym(); if (tab === 'notes') renderNotes(); }
