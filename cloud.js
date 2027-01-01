@@ -38,12 +38,12 @@ const Cloud = (() => {
   const keep = r => localStorage.setItem(KEY, JSON.stringify({
     access: r.access_token, refresh: r.refresh_token, expires: Date.now() + r.expires_in * 1000, id: r.user.id, email: r.user.email }));
 
-  async function call(path, { token, ...o } = {}) {
-    const r = await fetch(base + path, { ...o, cache: 'no-store', signal: AbortSignal.timeout?.(20000),
+  async function call(path, { token, wait = 20000, ...o } = {}) {
+    const r = await fetch(base + path, { ...o, cache: 'no-store', signal: AbortSignal.timeout?.(wait),
       headers: { apikey: CLOUD.key, 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }), ...o.headers } });
     const text = await r.text();
     let body = null; try { body = text ? JSON.parse(text) : null; } catch {}
-    if (!r.ok) throw Object.assign(new Error(body?.msg || body?.message || `HTTP ${r.status}`), { status: r.status, code: body?.error_code || body?.code });
+    if (!r.ok) throw Object.assign(new Error(body?.msg || body?.message || (typeof body?.error === 'string' && body.error) || `HTTP ${r.status}`), { status: r.status, code: body?.error_code || body?.code });
     return body;
   }
   async function token(force) {

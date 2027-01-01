@@ -219,3 +219,9 @@ body.writing #tabs{display:none}
 @media(prefers-reduced-motion:reduce){#howPic{aspect-ratio:2;display:flex}#howPic img{position:static;width:50%}#howPic.still img{width:100%}#howPause{display:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 #reviewTitle{font-size:20px}
+.say{color:var(--yellow)!important}.say:empty{display:none}
+#remindSteps{list-style:none;margin:14px 0 0;padding:14px 16px;background:var(--field);border-radius:10px}#remindSteps li{display:flex;gap:12px;padding:6px 0;color:var(--soft)}#remindSteps li b{width:16px;flex:none;text-align:center;font-weight:600}#remindSteps .ok b{color:var(--teal)}#remindSteps .bad{color:var(--ink)}#remindSteps .bad b{color:var(--head)}#remindSteps small{display:block;font-size:16px;line-height:1.4;color:var(--yellow);margin-top:2px}
+#linkText{font-size:15px;text-overflow:ellipsis}#linkBox{margin-bottom:12px}
+#askIdeas{display:grid;gap:10px;margin:16px 0}#askIdeas button{text-align:left;border-color:var(--line);font-weight:400}#askLog article{margin:14px 0;overflow-wrap:anywhere;line-height:1.5;scroll-margin:16px}#askLog .user{margin-left:40px;padding:10px 14px;border-radius:12px;background:var(--field)}#askLog p{margin:0 0 8px;color:var(--ink)}#askLog article p:last-child{margin:0}#askLog b{font-weight:600}#askLog .dot{padding-left:18px;position:relative}#askLog .dot::before{content:"";position:absolute;left:3px;top:.62em;width:6px;height:6px;border-radius:50%;background:var(--yellow)}
+#askForm{margin-top:18px}#askForm label{font-weight:600;display:block;margin-bottom:6px}#askForm .primary{width:100%}
+.say{margin-top:12px!important}.head2+#askIntro{margin-top:8px}#linkCopy+p{margin-top:10px}

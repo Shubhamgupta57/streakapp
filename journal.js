@@ -21,7 +21,7 @@ let tab = 'today';
 function showTab(t) {
   tab = t;
   for (const b of $('tabs').children) b.setAttribute('aria-current', b.dataset.tab === t ? 'page' : 'false');
-  for (const v of ['today', 'gym', 'notes']) $(`view-${v}`).hidden = v !== t;
+  for (const v of ['today', 'gym', 'notes', 'ask']) $(`view-${v}`).hidden = v !== t;
   $('share').hidden = t !== 'today';
   renderJournal(); scrollTo(0, 0);
 }

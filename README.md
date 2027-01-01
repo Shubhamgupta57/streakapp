@@ -22,6 +22,14 @@ Keep the same web address afterwards. History is tied to it.
 2. Edge Functions > Deploy a new function > Via Editor. Name it `ember`, paste `supabase/functions/ember/index.ts`, deploy, then turn off Verify JWT in its settings.
 3. In Ember, opened from the home screen, turn on Daily reminder.
 
+## Claude connector and Ask (optional)
+Both use the same `ember` function.
+1. Run `supabase/claude.sql` in the SQL Editor.
+2. Connector: in Ember, open Connect Claude, create the link, and add it in Claude as a custom connector with no sign-in. The link is a password; only its hash is stored, and Disconnect turns it off.
+3. Ask: add a Claude API key as the Edge Function secret `ANTHROPIC_API_KEY`. Never put it in this repo. `EMBER_MODEL` can name another model.
+
+`index.ts` is made by `supabase/build.sh` from `supabase/src/ember.ts` and the rule files. Run it after changing either.
+
 ## Change it
 - Activities are edited in the app. The starting four, milestones and the 5 restores are at the top of `streak.js`.
 - Daily quotes are in `quotes.js`.

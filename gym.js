@@ -4,6 +4,7 @@
 //   exercises: { id: { name, at } }
 //   lifts:     { 'day_exerciseId': { day, ex, plan, sets: [[kg, reps]], at } }   no sets = deleted
 //   notes:     { id: { day, kind, book, text, take, link, gone, at } }   kind: career, comm, or none for reading; book holds the topic
+//              by: 'claude' marks notes the connector added
 //   reviews:   { monday: { plan, at } }
 const JOURNAL = ['plans', 'exercises', 'lifts', 'notes', 'reviews'];
 const LIMITS = { planName: 20, exercise: 40, book: 120, text: 5000, take: 1000, sets: 20, kg: 999, reps: 999, plans: 7, perPlan: 15 };
@@ -59,7 +60,7 @@ function cleanJournal(raw, isDay) {
     if (ok(id) && name) out.plans[id] = { name, order: +x.order || 0, list: Array.isArray(x.list) ? [...new Set(x.list)].filter(e => typeof e === 'string' && ok(e)).slice(0, LIMITS.perPlan) : [], gone: !!x.gone, v: x.v ? 1 : 0, at: at(x) }; });
   each('lifts', (_, x) => { if (isDay(x.day) && ok(String(x.ex)) && Array.isArray(x.sets))
     out.lifts[`${x.day}_${x.ex}`] = { day: x.day, ex: x.ex, plan: ok(String(x.plan)) ? x.plan : '', sets: x.sets.filter(validSet).slice(0, LIMITS.sets).map(s => [s[0], s[1]]), at: at(x) }; });
-  each('notes', (id, x) => { if (ok(id) && isDay(x.day)) out.notes[id] = { day: x.day, book: str(x.book, LIMITS.book), text: str(x.text, LIMITS.text), take: str(x.take, x.kind === 'comm' ? LIMITS.text : LIMITS.take), ...(['career', 'comm'].includes(x.kind) && { kind: x.kind, link: cleanLink(x.link) }), gone: !!x.gone, at: at(x) }; });
+  each('notes', (id, x) => { if (ok(id) && isDay(x.day)) out.notes[id] = { day: x.day, book: str(x.book, LIMITS.book), text: str(x.text, LIMITS.text), take: str(x.take, x.kind === 'comm' ? LIMITS.text : LIMITS.take), ...(['career', 'comm'].includes(x.kind) && { kind: x.kind, link: cleanLink(x.link), ...(x.by === 'claude' && { by: 'claude' }) }), gone: !!x.gone, at: at(x) }; });
   each('reviews', (id, x) => { if (isDay(id)) out.reviews[id] = { plan: str(x.plan, 300), at: at(x) }; });
   if (!Object.keys(out.plans).length) Object.assign(out, { plans: starterJournal().plans, exercises: { ...starterJournal().exercises, ...out.exercises } });
   return growPlans(out);

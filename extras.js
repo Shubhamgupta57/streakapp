@@ -159,34 +159,63 @@ async function syncReminder() {
   const s = JSON.stringify(reminderSummary()); if (s === remindSent) return;
   try { await Cloud.api(`/rest/v1/reminders?endpoint=eq.${encodeURIComponent(r.endpoint)}`, { method: 'PATCH', body: JSON.stringify({ summary: JSON.parse(s) }) }); remindSent = s; } catch (e) { console.warn('Reminder:', e.message); }
 }
-function drawReminder(msg) {
+function drawReminder(msg = '') {
   const r = remind(), on = r && self.Notification?.permission === 'granted';
   $('remindShort').textContent = on ? clock12(r.time) : 'Off'; $('remindOn').hidden = !!on; $('remindRow').hidden = !on; $('remindTime').value = r?.time || $('remindTime').value || '21:00';
-  $('remindText').textContent = msg || (on ? 'You’ll get one message at this time, only on days you haven’t finished. On Sundays it also brings your review.' : 'Get one message in the evening, only on days you haven’t finished.');
+  $('remindText').textContent = on ? 'You’ll get one message at this time, only on days you haven’t finished. On Sundays it also brings your review.' : 'Pick a time, then turn it on. You’ll get one message, only on days you haven’t finished.';
+  $('remindMsg').textContent = msg;
 }
-const remindError = e => /NotAllowed/.test(e.name) ? 'Notifications are blocked. On your iPhone, open Settings, Notifications, Ember, and allow them.' : e.status === 404 ? 'The reminder service isn’t set up in Supabase yet. Follow the setup steps first.' : e.status === 401 ? 'The reminder service refused. In Supabase, open the “ember” function’s settings and turn off Verify JWT.' : e.status ? `That didn’t work (${e.message}).` : 'Can’t reach the reminder service. Check your internet, and that the “ember” function is deployed.';
+// Plain words for what went wrong in Supabase. `what` is the part that failed.
+const serverSays = (e, what = 'server') => e.name === 'TimeoutError' ? `Supabase didn’t answer within 20 seconds. Check your internet and try again.`
+  : e.message === 'tables' || ['PGRST205', '42P01', '42501'].includes(e.code) ? 'The Supabase tables are missing. Run supabase/reminders.sql in the SQL Editor.'
+  : e.status === 404 ? 'Supabase has no function called “ember”. Check its address ends in /functions/v1/ember.'
+  : e.status === 401 && what === 'server' ? 'Supabase refused. Open the “ember” function’s settings and turn off Verify JWT.'
+  : e.signedOut || e.status === 401 ? 'Your sign-in ended. Sign in again under Cloud save and backup.'
+  : e.status ? `Supabase answered with an error: ${e.message} (${e.status}).`
+  : 'Can’t reach the “ember” function. Check your internet, and that it’s deployed with exactly that name.';
+// Nothing may hang in silence: each step is listed, and each has a time limit.
+const within = (job, ms, say) => Promise.race([job, new Promise((_, no) => setTimeout(() => no(Object.assign(new Error(say), { say })), ms))]);
 $('remindOn').onclick = async () => {
-  if (!('PushManager' in self) || !self.Notification || !navigator.serviceWorker) return drawReminder(/iPhone|iPad/.test(navigator.userAgent) ? 'Open Ember from your home screen icon to turn this on. It needs iOS 16.4 or later.' : 'This browser can’t show reminders.');
-  if (!Cloud.session()) return drawReminder('Sign in first, under Cloud save and backup.');
-  $('remindOn').disabled = true;
+  const steps = [], box = $('remindSteps'), time = $('remindTime').value || '21:00'; box.hidden = false; $('remindMsg').textContent = '';
+  const draw = () => { box.innerHTML = steps.map(s => `<li class="${s.state}"><b>${{ ok: '✓', bad: '✗', now: '…' }[s.state]}</b><span>${esc(s.name)}${s.why ? `<small>${esc(s.why)}</small>` : ''}</span></li>`).join(''); };
+  const step = async (name, job, explain) => {
+    const s = { name, state: 'now' }; steps.push(s); draw();
+    try { const v = await job(); s.state = 'ok'; draw(); return v; }
+    catch (e) { console.warn(name, e); s.state = 'bad'; s.why = e.say || explain?.(e) || `${e.name}: ${e.message}`; draw(); throw { shown: true }; }
+  };
+  const stop = say => { throw Object.assign(new Error(say), { say }); };
+  $('remindOn').disabled = true; $('remindOn').textContent = 'Turning on…';
   try {
-    if (await Notification.requestPermission() !== 'granted') return drawReminder(remindError({ name: 'NotAllowed' }));
-    drawReminder('Setting up…');
-    const { key } = await Cloud.api('/functions/v1/ember', { open: true }), sw = await navigator.serviceWorker.ready, raw = Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
-    await (await sw.pushManager.getSubscription())?.unsubscribe();
-    const sub = (await sw.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw })).toJSON(), time = $('remindTime').value || '21:00';
-    await Cloud.api('/rest/v1/reminders?on_conflict=endpoint', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates' }, body: JSON.stringify({ endpoint: sub.endpoint, p256dh: sub.keys.p256dh, auth: sub.keys.auth, remind_at: time, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, summary: reminderSummary() }) });
-    localStorage.setItem(REMIND, JSON.stringify({ endpoint: sub.endpoint, time })); drawReminder(); await testReminder();
-  } catch (e) { console.warn(e); drawReminder(remindError(e)); } finally { $('remindOn').disabled = false; }
+    // The permission question must come first: iPhones only show it straight after a tap.
+    await step('Ember can show notifications', async () => {
+      if (!('PushManager' in self) || !self.Notification || !navigator.serviceWorker) stop(/iPhone|iPad/.test(navigator.userAgent) ? 'Open Ember from its home screen icon, not in Safari. It also needs iOS 16.4 or later.' : 'This browser can’t show reminders.');
+      const p = await within(Notification.requestPermission(), 60000, 'The permission question wasn’t answered. Close Ember fully, open it again and retry.');
+      if (p !== 'granted') stop('Notifications are blocked. On your iPhone, open Settings, Notifications, Ember, and allow them. If Ember isn’t listed, delete it from the home screen and add it again. Your history is safe in the cloud.');
+    });
+    await step('You’re signed in', async () => { if (!Cloud.session()) stop('Sign in under Cloud save and backup, just below, then try again.'); });
+    const key = await step('The reminder service answers', async () => (await Cloud.api('/functions/v1/ember', { open: true }))?.key || stop('The “ember” function is running different code. Paste supabase/functions/ember/index.ts into it and deploy again.'), serverSays);
+    const sub = await step('This phone is registered', async () => {
+      const sw = await within(navigator.serviceWorker.ready, 15000, 'Ember hasn’t finished updating. Close it fully, open it again and retry.'), raw = Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+      await (await sw.pushManager.getSubscription())?.unsubscribe();
+      return (await within(sw.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw }), 30000, 'Your phone didn’t answer in time. Try again.')).toJSON();
+    }, e => e.name === 'NotAllowedError' ? 'Your phone refused. Check Settings, Notifications, Ember.' : `Your phone refused: ${e.message}`);
+    await step('Your reminder time is saved', async () => {
+      await Cloud.api('/rest/v1/reminders?on_conflict=endpoint', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates' }, body: JSON.stringify({ endpoint: sub.endpoint, p256dh: sub.keys.p256dh, auth: sub.keys.auth, remind_at: time, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, summary: reminderSummary() }) });
+      localStorage.setItem(REMIND, JSON.stringify({ endpoint: sub.endpoint, time }));
+    }, e => serverSays(e, 'table'));
+    await step('A test notification was sent', async () => { if (!(await Cloud.api('/functions/v1/ember', { method: 'POST', body: '{"do":"test"}' })).sent) stop('Supabase couldn’t deliver it. Turn reminders off and on again.'); }, serverSays);
+    drawReminder('All set. The test should arrive in a few seconds.'); box.hidden = true;
+  } catch (e) { drawReminder(e.shown ? '' : `Something went wrong: ${e.message}`); } finally { $('remindOn').disabled = false; $('remindOn').textContent = 'Turn on reminders'; }
 };
-async function testReminder() { try { const { sent } = await Cloud.api('/functions/v1/ember', { method: 'POST', body: '{"do":"test"}' }); drawReminder(sent ? 'Sent a test. It should arrive in a few seconds.' : 'The test didn’t go out. Turn reminders off and on again.'); } catch (e) { drawReminder(remindError(e)); } }
-$('remindTest').onclick = testReminder;
+$('remindTest').onclick = async () => {
+  drawReminder('Sending…'); try { const { sent } = await Cloud.api('/functions/v1/ember', { method: 'POST', body: '{"do":"test"}' }); drawReminder(sent ? 'Sent a test. It should arrive in a few seconds.' : 'The test didn’t go out. Turn reminders off and on again.'); } catch (e) { drawReminder(serverSays(e)); }
+};
 $('remindTime').onchange = async e => {
   const r = remind(), time = e.target.value; if (!r || !time) return;
-  try { await Cloud.api(`/rest/v1/reminders?endpoint=eq.${encodeURIComponent(r.endpoint)}`, { method: 'PATCH', body: JSON.stringify({ remind_at: time, last_sent: null }) }); localStorage.setItem(REMIND, JSON.stringify({ ...r, time })); drawReminder(`Changed to ${clock12(time)}.`); } catch (x) { drawReminder(remindError(x)); }
+  try { await Cloud.api(`/rest/v1/reminders?endpoint=eq.${encodeURIComponent(r.endpoint)}`, { method: 'PATCH', body: JSON.stringify({ remind_at: time, last_sent: null }) }); localStorage.setItem(REMIND, JSON.stringify({ ...r, time })); drawReminder(`Changed to ${clock12(time)}.`); } catch (x) { drawReminder(serverSays(x, 'table')); }
 };
 $('remindOff').onclick = async () => {
-  const r = remind(); localStorage.removeItem(REMIND); drawReminder('Reminders are off.');
+  const r = remind(); localStorage.removeItem(REMIND); $('remindSteps').hidden = true; drawReminder('Reminders are off.');
   try { await (await (await navigator.serviceWorker.ready).pushManager.getSubscription())?.unsubscribe(); await Cloud.api(`/rest/v1/reminders?endpoint=eq.${encodeURIComponent(r.endpoint)}`, { method: 'DELETE' }); } catch (e) { console.warn(e); }
 };
 if (!Cloud.enabled) $('remindBox').hidden = true;

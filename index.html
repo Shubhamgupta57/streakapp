@@ -87,10 +87,21 @@
 
   <details id="remindBox" class="fold"><summary><span>Daily reminder</span><small id="remindShort">Off</small></summary>
   <div>
-    <p id="remindText" role="status"></p>
+    <p id="remindText"></p>
     <label for="remindTime">Time</label><input id="remindTime" type="time" value="21:00">
     <button class="primary" id="remindOn">Turn on reminders</button>
+    <ol id="remindSteps" hidden></ol>
     <div class="row" id="remindRow" hidden><button id="remindTest">Send a test</button><button id="remindOff">Turn off</button></div>
+    <p id="remindMsg" class="say" role="status"></p>
+  </div>
+  </details>
+  <details id="claudeBox" class="fold"><summary><span>Connect Claude</span><small id="claudeShort">Off</small></summary>
+  <div>
+    <p>Lets Claude save your practice and career notes here, and read your progress when you ask it. It can add notes, but not change or delete anything.</p>
+    <div id="linkBox" hidden><label for="linkText">Your private link</label><input id="linkText" readonly><button class="primary" id="linkCopy">Copy link</button>
+      <p>Paste it into Claude as a custom connector. Treat it like a password: anyone who has it can read your Ember. It’s shown only now.</p></div>
+    <div class="row"><button id="linkMake">Create link</button><button id="linkOff" hidden>Disconnect</button></div>
+    <p id="claudeMsg" class="say" role="status"></p>
   </div>
   </details>
   <details id="dataBox" class="fold"><summary><span>Cloud save and backup</span><small id="cloudShort">On this phone only</small></summary>
@@ -257,10 +268,19 @@
     <p id="habitNote" role="status"></p>
     <button class="primary" id="habitSave"></button><button type="button" id="habitRemove">Remove activity</button><button type="button" id="habitBack">Cancel</button></form>
 </dialog>
+<main id="view-ask" class="view" hidden>
+  <div class="head2"><h1>Ask Claude</h1><button id="askClear" hidden>Clear</button></div>
+  <p id="askIntro">It can see your streak, gym record and notes, and nothing else. Your question and those records go to Claude to be answered.</p>
+  <div id="askLog" aria-live="polite"></div>
+  <div id="askIdeas"></div>
+  <p id="askMsg" class="say" role="status"></p>
+  <form id="askForm"><label for="askText">Your question</label><textarea id="askText" rows="2" maxlength="1000" placeholder="What should I lift in my next workout?"></textarea><button class="primary">Ask</button></form>
+</main>
 <nav id="tabs" aria-label="Sections">
   <button data-tab="today" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.500 2c1 5 8 8 8 13a8.500 7.500 0 0 1-17 0c0-3 2-5 3-7 .6 1.500 1.200 2 2 2.500C8 7.500 9.500 4.500 12.500 2Z"/></svg>Dashboard</button>
   <button data-tab="gym"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14M3.500 8v8M17 5v14M20.500 8v8M7 12h10"/></svg>Gym record</button>
   <button data-tab="notes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-2-2-5-2.500-9-2.500V18c4 0 7 .5 9 2.500 2-2 5-2.500 9-2.500V3.500C17 3.500 14 4 12 6Zm0 0v14"/></svg>Notes</button>
+  <button data-tab="ask"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4.500h16v12h-9l-5 4v-4H4Z"/><path d="M8.500 10.500h.01M12 10.500h.01M15.500 10.500h.01"/></svg>Ask</button>
 </nav>
 <div id="restBar" class="rest" hidden></div>
 <dialog id="lift"><form id="liftForm" novalidate>
@@ -305,5 +325,6 @@
 <script src="journal.js"></script>
 <script src="guide.js"></script>
 <script src="extras.js"></script>
+<script src="claude.js"></script>
 </body>
 </html>
