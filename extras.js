@@ -159,11 +159,25 @@ async function syncReminder() {
   const s = JSON.stringify(reminderSummary()); if (s === remindSent) return;
   try { await Cloud.api(`/rest/v1/reminders?endpoint=eq.${encodeURIComponent(r.endpoint)}`, { method: 'PATCH', body: JSON.stringify({ summary: JSON.parse(s) }) }); remindSent = s; } catch (e) { console.warn('Reminder:', e.message); }
 }
+let elsewhere = '', remindBusy = false; // the time set on another device, if only that one has reminders
 function drawReminder(msg = '') {
-  const r = remind(), on = r && self.Notification?.permission === 'granted';
-  $('remindShort').textContent = on ? clock12(r.time) : 'Off'; $('remindOn').hidden = !!on; $('remindRow').hidden = !on; $('remindTime').value = r?.time || $('remindTime').value || '21:00';
-  $('remindText').textContent = on ? 'You’ll get one message at this time, only on days you haven’t finished. On Sundays it also brings your review.' : 'Pick a time, then turn it on. You’ll get one message, only on days you haven’t finished.';
+  // iPhones can keep saying "default" for a while after Allow, so only a clear no counts as off.
+  const r = remind(), on = r && self.Notification?.permission !== 'denied';
+  $('remindShort').textContent = on ? `On, ${clock12(r.time)}` : elsewhere ? 'On, other device' : 'Off'; $('remindOn').hidden = !!on; $('remindRow').hidden = !on; $('remindTime').value = r?.time || $('remindTime').value || '21:00';
+  $('remindText').textContent = on ? 'You’ll get one message at this time, only on days you haven’t finished. On Sundays it also brings your review.' : elsewhere ? `Reminders are on for another device, at ${clock12(elsewhere)}. Turn them on here only if you want them on this one too.` : 'Pick a time, then turn it on. You’ll get one message, only on days you haven’t finished.';
   $('remindMsg').textContent = msg; drawMorning();
+}
+// Supabase knows what is really set. This puts the label right each time Ember opens.
+async function checkReminder() {
+  if (!Cloud.session() || remindBusy) return;
+  try {
+    const rows = await Cloud.api('/rest/v1/reminders?select=endpoint,remind_at,practice_at'); if (remindBusy || !Array.isArray(rows)) return;
+    const sw = await navigator.serviceWorker?.getRegistration?.(), sub = await sw?.pushManager?.getSubscription(), here = [remind()?.endpoint, sub?.endpoint].filter(Boolean);
+    const mine = rows.find(x => here.includes(x.endpoint)), had = remind(); if (remindBusy) return;
+    if (mine) localStorage.setItem(REMIND, JSON.stringify({ endpoint: mine.endpoint, time: mine.remind_at.slice(0, 5), ...(mine.practice_at && { practice: mine.practice_at.slice(0, 5) }) })); else localStorage.removeItem(REMIND);
+    elsewhere = mine ? '' : rows[0]?.remind_at.slice(0, 5) || '';
+    drawReminder(!mine && had ? 'Reminders stopped on this device. Turn them on again.' : $('remindMsg').textContent);
+  } catch (e) { console.warn('Reminder check:', e.message); }
 }
 // Plain words for what went wrong in Supabase. `what` is the part that failed.
 const serverSays = (e, what = 'server') => e.name === 'TimeoutError' ? `Supabase didn’t answer within 20 seconds. Check your internet and try again.`
@@ -184,7 +198,7 @@ $('remindOn').onclick = async () => {
     catch (e) { console.warn(name, e); s.state = 'bad'; s.why = e.say || explain?.(e) || `${e.name}: ${e.message}`; draw(); throw { shown: true }; }
   };
   const stop = say => { throw Object.assign(new Error(say), { say }); };
-  $('remindOn').disabled = true; $('remindOn').textContent = 'Turning on…';
+  remindBusy = true; $('remindOn').disabled = true; $('remindOn').textContent = 'Turning on…';
   try {
     // The permission question must come first: iPhones only show it straight after a tap.
     await step('Ember can show notifications', async () => {
@@ -205,7 +219,7 @@ $('remindOn').onclick = async () => {
     }, e => serverSays(e, 'table'));
     await step('A test notification was sent', async () => { if (!(await Cloud.api('/functions/v1/ember', { method: 'POST', body: '{"do":"test"}' })).sent) stop('Supabase couldn’t deliver it. Turn reminders off and on again.'); }, serverSays);
     drawReminder('All set. The test should arrive in a few seconds.'); box.hidden = true;
-  } catch (e) { drawReminder(e.shown ? '' : `Something went wrong: ${e.message}`); } finally { $('remindOn').disabled = false; $('remindOn').textContent = 'Turn on reminders'; }
+  } catch (e) { drawReminder(e.shown ? '' : `Something went wrong: ${e.message}`); } finally { remindBusy = false; $('remindOn').disabled = false; $('remindOn').textContent = 'Turn on reminders'; }
 };
 $('remindTest').onclick = async () => {
   drawReminder('Sending…'); try { const { sent } = await Cloud.api('/functions/v1/ember', { method: 'POST', body: '{"do":"test"}' }); drawReminder(sent ? 'Sent a test. It should arrive in a few seconds.' : 'The test didn’t go out. Turn reminders off and on again.'); } catch (e) { drawReminder(serverSays(e)); }
@@ -215,8 +229,8 @@ $('remindTime').onchange = async e => {
   try { await Cloud.api(`/rest/v1/reminders?endpoint=eq.${encodeURIComponent(r.endpoint)}`, { method: 'PATCH', body: JSON.stringify({ remind_at: time, last_sent: null }) }); localStorage.setItem(REMIND, JSON.stringify({ ...r, time })); drawReminder(`Changed to ${clock12(time)}.`); } catch (x) { drawReminder(serverSays(x, 'table')); }
 };
 $('remindOff').onclick = async () => {
-  const r = remind(); localStorage.removeItem(REMIND); $('remindSteps').hidden = true; drawReminder('Reminders are off.');
-  try { await (await (await navigator.serviceWorker.ready).pushManager.getSubscription())?.unsubscribe(); await Cloud.api(`/rest/v1/reminders?endpoint=eq.${encodeURIComponent(r.endpoint)}`, { method: 'DELETE' }); } catch (e) { console.warn(e); }
+  const r = remind(); remindBusy = true; localStorage.removeItem(REMIND); $('remindSteps').hidden = true; drawReminder('Reminders are off.');
+  try { await (await (await navigator.serviceWorker.ready).pushManager.getSubscription())?.unsubscribe(); await Cloud.api(`/rest/v1/reminders?endpoint=eq.${encodeURIComponent(r.endpoint)}`, { method: 'DELETE' }); } catch (e) { console.warn(e); } finally { remindBusy = false; }
 };
 // ---- Morning practice ----
 function drawMorning(msg = '') {
@@ -253,4 +267,5 @@ $('chatLink').onchange = e => {
   if (v && !practiceLink()) localStorage.removeItem(PRACTICE);
 };
 if (!Cloud.enabled) $('remindBox').hidden = true;
-drawReminder(); renderReview(); syncReminder(); if (location.hash === '#practice') openPractice();
+drawReminder(); renderReview(); syncReminder(); checkReminder();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkReminder(); }); if (location.hash === '#practice') openPractice();
