@@ -53,7 +53,7 @@ section p{color:var(--soft)}
 
 #quote{margin:28px 0 0}
 #quote blockquote{margin:0;font-size:22px;font-weight:600;line-height:1.35;text-wrap:balance}
-#quote figcaption{color:var(--yellow);margin-top:6px}
+#quote figcaption{color:var(--soft);margin-top:6px}
 
 .head2{display:flex;justify-content:space-between;align-items:center;gap:12px}
 #habits button{width:100%;margin-top:10px}
