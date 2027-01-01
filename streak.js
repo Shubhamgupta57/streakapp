@@ -22,6 +22,9 @@ function habitsOn(state, d) {
     .map(([id, h]) => ({ id, name: h.name, order: h.order, perWeek: targetOn(h, d) }))
     .sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : 1));
 }
+// The activity a saved item belongs to, even if the starting one was replaced by one with a similar name.
+const HABIT_WORDS = { gym: /\b(gym|workout|weights)\b/i, read: /\bread/i, comm: /\b(communicat|english|speaking)/i, learn: /\b(learn|career|study|course)/i };
+function habitOf(state, day, id) { const all = habitsOn(state, day); return all.find(h => h.id === id) || all.find(h => HABIT_WORDS[id]?.test(h.name)); }
 // Badges get hotter as the streak grows: red, orange, yellow, white, then blue.
 // [days, name, flame colour, core colour, number colour]
 const MILESTONES = [
@@ -99,4 +102,4 @@ function findBreak(state, today, result) {
   return { gap, lost, affordable: gap.length <= result.restoresLeft };
 }
 
-if (typeof module !== 'undefined') module.exports = { STARTER_HABITS, habitsOn, targetOn, compute, findBreak, isHoliday, MILESTONES, earnedMilestones, addDays, mondayOf, toKey, toDate };
+if (typeof module !== 'undefined') module.exports = { habitOf, STARTER_HABITS, habitsOn, targetOn, compute, findBreak, isHoliday, MILESTONES, earnedMilestones, addDays, mondayOf, toKey, toDate };

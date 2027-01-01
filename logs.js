@@ -47,4 +47,12 @@ function weekReview(state, mon, today, result) {
     learned: notes.filter(n => n.kind === 'career').map(n => n.book), fix: habitsToFix(notes.filter(n => n.kind === 'comm')).slice(0, 3),
   };
 }
-if (typeof module !== 'undefined') module.exports = { parseEmberNote, habitsToFix, weekReview };
+// What the connector saved that should tick an activity: [{ day, id, at }]. `known` skips what this phone
+// already has. As in the app, only the same day or the day before can still be ticked.
+function claudeTicks(state, known, today) {
+  const items = [...Object.entries(state.notes).filter(([id, n]) => n.by === 'claude' && !n.gone && !known?.notes[id]).map(([, n]) => ({ ...n, h: { comm: 'comm', career: 'learn' }[n.kind] || 'read' })),
+    ...Object.entries(state.marks || {}).filter(([id]) => !known?.marks?.[id]).map(([, m]) => m)];
+  return items.filter(x => x.day <= today && x.day >= state.start && x.day >= addDays(toKey(new Date(x.at)), -1))
+    .map(x => ({ day: x.day, id: habitOf(state, x.day, x.h)?.id, at: x.at })).filter(x => x.id && !state.log[x.day]?.includes(x.id));
+}
+if (typeof module !== 'undefined') module.exports = { claudeTicks, parseEmberNote, habitsToFix, weekReview };

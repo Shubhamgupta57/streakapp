@@ -427,12 +427,8 @@ if (Cloud.enabled) {
     state: () => state, status: cloudStatus, same: (remote, mine) => sameState(read(remote), mine),
     receive(data) {
       const theirs = read(data), merged = mergeStates(state, theirs);
-      // A note Claude saved also ticks its activity, once, when it first reaches this phone.
-      for (const [id, n] of Object.entries(theirs.notes)) {
-        if (n.by !== 'claude' || n.gone || state.notes[id] || n.day > todayKey() || n.day < merged.start) continue;
-        const h = habitsOn(merged, n.day).find(h => n.kind === 'comm' ? h.id === 'comm' || /\b(communicat|english|speaking)/i.test(h.name) : h.id === 'learn' || /\b(learn|career|study|course)/i.test(h.name));
-        if (h && !merged.log[n.day]?.includes(h.id)) { merged.log[n.day] = [...(merged.log[n.day] || []), h.id]; merged.at[n.day] = Date.now(); }
-      }
+      // What Claude saved also ticks its activity, once, when it first reaches this phone.
+      for (const t of claudeTicks(merged, state, todayKey())) { merged.log[t.day] = [...new Set([...(merged.log[t.day] || []), t.id])]; merged.at[t.day] = Date.now(); }
       if (sameState(merged, state)) return;
       state = merged; store(); render(); if ($('sheet').open) renderSheet();
     },

@@ -99,7 +99,7 @@ function renderGym() {
   const plan = state.plans[planId];
   $('planTitle').textContent = plan.name;
   const shown = plan.list.filter(x => state.exercises[x]), groups = [...new Set(shown.map(groupOf))]; // kept together by muscle group
-  if (shown.some(x => !guideFor(x) && state.exercises[x].g !== 'none')) loadGuide(); // look for pictures of your own exercises
+  if (guideState === 'idle' && shown.some(x => !guideFor(x) && state.exercises[x].g !== 'none')) loadGuide(); // look for pictures of your own exercises
   const rows = shown.map(x => {
     const now = liftOn(x, gymDay), last = lastLift(x, gymDay), ch = now && last && changeText(now.sets, last.sets);
     return [groupOf(x), `<div class="exRow">${picButton(x)}<button class="ex" data-x="${x}"><span><b>${esc(exName(x))}</b><small>${last ? `Last time ${setsText(last.sets)}` : 'Not logged before'}</small>${now ? `<small class="now">${isToday ? 'Today' : fmt(gymDay, { day: 'numeric', month: 'short' })} ${setsText(now.sets)}</small>` : ''}</span>

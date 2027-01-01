@@ -26,6 +26,7 @@ async function loadGuide() { // the full list, once per visit
   } catch { guideState = 'failed'; }
   if (tab === 'gym') { if (gymScreen === 'guide') renderGuide(); else if (gymScreen === 'main') renderGym(); }
 }
+addEventListener('online', () => { if (guideState === 'failed') guideState = 'idle'; }); // one automatic try, then again when internet is back
 // Which guide entry belongs to one of your exercises: your own pick first, then a close match on the name.
 const matched = new Map();
 function guideFor(x) {
