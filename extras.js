@@ -10,7 +10,7 @@ const commHabit = () => findHabit('comm', /\b(communicat|english|speaking)/i);
 let topicId = null, topicKind = 'career', topicFrom = null, topicMonth = today.slice(0, 7);
 function renderTopics() {
   const t = TOPICS[noteKind], all = notes(noteKind), q = tidy($('topicFind').value).toLowerCase();
-  $('topicAdd').textContent = t.add; $('topicAdd').className = noteKind === 'career' ? 'primary' : ''; $('pasteBox').hidden = noteKind !== 'comm';
+  $('topicAdd').textContent = t.add; $('topicAdd').className = noteKind === 'career' ? 'primary' : ''; $('pasteBox').hidden = $('practiceBox').hidden = noteKind !== 'comm';
   const recent = habitsToFix(all.filter(n => n.day > addDays(today, -14))).slice(0, 3);
   $('fixBox').hidden = noteKind !== 'comm' || !recent.length || !!q;
   $('fixRows').innerHTML = recent.map(f => `<li><b>${esc(f.label)}</b> <small>${plural(f.days, 'day')} in the last 2 weeks</small></li>`).join('');
@@ -151,7 +151,7 @@ const clock12 = t => { const [h, m] = t.split(':').map(Number); return `${h % 12
 // What the server needs to word tonight's reminder. It sees no history, only this.
 function reminderSummary() {
   const t = result.days[today], trip = currentTrip(), done = t.status !== 'open';
-  return { day: today, done, streak: result.streak, left: t.missing.map(id => state.habits[id]?.name).filter(Boolean), ...(trip && { from: trip.from, to: trip.to }) };
+  return { day: today, done, streak: result.streak, ...(commHabit() && state.log[today]?.includes(commHabit().id) && { practised: today }), left: t.missing.map(id => state.habits[id]?.name).filter(Boolean), ...(trip && { from: trip.from, to: trip.to }) };
 }
 let remindSent = '';
 async function syncReminder() {
@@ -163,7 +163,7 @@ function drawReminder(msg = '') {
   const r = remind(), on = r && self.Notification?.permission === 'granted';
   $('remindShort').textContent = on ? clock12(r.time) : 'Off'; $('remindOn').hidden = !!on; $('remindRow').hidden = !on; $('remindTime').value = r?.time || $('remindTime').value || '21:00';
   $('remindText').textContent = on ? 'You’ll get one message at this time, only on days you haven’t finished. On Sundays it also brings your review.' : 'Pick a time, then turn it on. You’ll get one message, only on days you haven’t finished.';
-  $('remindMsg').textContent = msg;
+  $('remindMsg').textContent = msg; drawMorning();
 }
 // Plain words for what went wrong in Supabase. `what` is the part that failed.
 const serverSays = (e, what = 'server') => e.name === 'TimeoutError' ? `Supabase didn’t answer within 20 seconds. Check your internet and try again.`
@@ -218,5 +218,39 @@ $('remindOff').onclick = async () => {
   const r = remind(); localStorage.removeItem(REMIND); $('remindSteps').hidden = true; drawReminder('Reminders are off.');
   try { await (await (await navigator.serviceWorker.ready).pushManager.getSubscription())?.unsubscribe(); await Cloud.api(`/rest/v1/reminders?endpoint=eq.${encodeURIComponent(r.endpoint)}`, { method: 'DELETE' }); } catch (e) { console.warn(e); }
 };
+// ---- Morning practice ----
+function drawMorning(msg = '') {
+  const r = remind(), on = r && $('remindOn').hidden; $('mornBox').hidden = !on || !commHabit(); if (!on) return;
+  $('mornText').textContent = r.practice ? `You’ll get a nudge at ${clock12(r.practice)} every day, unless you’ve already practised or you’re on holiday.` : 'A nudge each morning to start your English practice with Claude.';
+  $('mornTime').value = r.practice || $('mornTime').value || '08:00'; $('mornOn').hidden = !!r.practice; $('mornOff').hidden = !r.practice; $('mornMsg').textContent = msg;
+}
+async function setMorning(time) {
+  const r = remind(); if (!r) return; $('mornOn').disabled = $('mornOff').disabled = true; $('mornMsg').textContent = 'Saving…';
+  try {
+    await Cloud.api(`/rest/v1/reminders?endpoint=eq.${encodeURIComponent(r.endpoint)}`, { method: 'PATCH', body: JSON.stringify({ practice_at: time, practice_sent: null, summary: reminderSummary() }) });
+    const next = { ...r, practice: time }; if (!time) delete next.practice; localStorage.setItem(REMIND, JSON.stringify(next));
+    drawMorning(time ? `Set for ${clock12(time)}.` : 'Morning practice is off.');
+  } catch (e) { console.warn(e); $('mornMsg').textContent = ['PGRST204', '42703'].includes(e.code) ? 'Supabase needs the newer reminders.sql. Run it in the SQL Editor, then try again.' : serverSays(e, 'table'); }
+  finally { $('mornOn').disabled = $('mornOff').disabled = false; }
+}
+$('mornOn').onclick = () => setMorning($('mornTime').value || '08:00'); $('mornOff').onclick = () => setMorning(null);
+$('mornTime').onchange = e => { if (remind()?.practice && e.target.value) setMorning(e.target.value); };
+// Tapping the notification lands on the communication notes, where Start practice is.
+function openPractice() { history.scrollRestoration = 'manual'; rollover(); noteKind = 'comm'; noteBook = null; noteScreen = 'list'; showTab('notes'); history.replaceState(null, '', location.pathname); }
+navigator.serviceWorker?.addEventListener?.('message', e => { if (e.data?.open === 'practice') openPractice(); });
+const PRACTICE = 'ember-practice-chat';
+const practiceLink = () => { try { const u = new URL(localStorage.getItem(PRACTICE)); return u.hostname === 'claude.ai' && /^\/chat\/[\w-]+$/.test(u.pathname) ? u : null; } catch { return null; } };
+$('startPractice').onclick = async () => {
+  const u = practiceLink(), path = u ? `claude.ai${u.pathname}` : 'claude.ai/recents';
+  await Promise.race([navigator.clipboard?.writeText('start').catch(() => {}), new Promise(r => setTimeout(r, 400))]);
+  $('practiceMsg').textContent = `${u ? 'In your practice chat' : 'Open your “Daily English practice” chat'}, type “start”.`; $('practiceWeb').hidden = false; $('practiceWeb').querySelector('a').href = `https://${path}`;
+  if (/iPhone|iPad|Android/.test(navigator.userAgent)) location.href = u ? `claude://${path}` : 'claude://'; else window.open(`https://${path}`, '_blank', 'noopener');
+};
+$('chatLink').value = practiceLink()?.href || '';
+$('chatLink').onchange = e => {
+  const v = e.target.value.trim(); try { v ? localStorage.setItem(PRACTICE, v) : localStorage.removeItem(PRACTICE); } catch {}
+  $('practiceMsg').textContent = !v ? 'Link removed.' : practiceLink() ? 'Saved. Start practice now opens this chat.' : 'That isn’t a chat link. It looks like https://claude.ai/chat/…';
+  if (v && !practiceLink()) localStorage.removeItem(PRACTICE);
+};
 if (!Cloud.enabled) $('remindBox').hidden = true;
-drawReminder(); renderReview(); syncReminder();
+drawReminder(); renderReview(); syncReminder(); if (location.hash === '#practice') openPractice();

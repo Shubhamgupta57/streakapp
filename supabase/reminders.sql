@@ -13,6 +13,8 @@ create table if not exists public.reminders (
   summary    jsonb not null default '{}',  -- what is left today, written by the app
   last_sent  date
 );
+-- The morning practice reminder. Empty means off.
+alter table public.reminders add column if not exists practice_at time, add column if not exists practice_sent date;
 alter table public.reminders enable row level security;
 revoke all on public.reminders from anon, authenticated;
 grant select, insert, update, delete on public.reminders to authenticated;
@@ -49,6 +51,20 @@ revoke execute on function public.ember_claim_due() from public, anon, authentic
 revoke execute on function public.ember_due(public.reminders) from public, anon, authenticated;
 grant execute on function public.ember_claim_due() to service_role;
 
+create or replace function public.ember_practice_due(r public.reminders) returns boolean language sql stable set search_path = '' as $$
+  select r.practice_at is not null
+     and l >= date_trunc('day', l) + r.practice_at
+     and l <  date_trunc('day', l) + r.practice_at + interval '2 hours'
+     and (r.practice_sent is null or r.practice_sent < l::date)
+  from (select now() at time zone r.tz as l) t $$;
+create or replace function public.ember_claim_practice() returns setof public.reminders
+language sql security definer set search_path = '' as $$
+  update public.reminders r set practice_sent = (now() at time zone r.tz)::date where public.ember_practice_due(r) returning r.* $$;
+revoke execute on function public.ember_claim_practice() from public, anon, authenticated;
+revoke execute on function public.ember_practice_due(public.reminders) from public, anon, authenticated;
+grant execute on function public.ember_claim_practice() to service_role;
+notify pgrst, 'reload schema';
+
 -- Every 5 minutes, and only when someone is due, ask the function to send.
 select cron.schedule('ember-reminders', '*/5 * * * *', $$
   select net.http_post(
@@ -56,4 +72,4 @@ select cron.schedule('ember-reminders', '*/5 * * * *', $$
     headers := jsonb_build_object('Content-Type', 'application/json',
                  'x-ember-key', (select value from public.ember_private where key = 'cron_key')),
     body    := '{"do":"remind"}'::jsonb)
-  where exists (select 1 from public.reminders r where public.ember_due(r)) $$);
+  where exists (select 1 from public.reminders r where public.ember_due(r) or public.ember_practice_due(r)) $$);

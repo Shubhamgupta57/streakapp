@@ -93,6 +93,13 @@
     <ol id="remindSteps" hidden></ol>
     <div class="row" id="remindRow" hidden><button id="remindTest">Send a test</button><button id="remindOff">Turn off</button></div>
     <p id="remindMsg" class="say" role="status"></p>
+    <div id="mornBox" hidden>
+      <h3>Morning practice</h3>
+      <p id="mornText"></p>
+      <label for="mornTime">Time</label><input id="mornTime" type="time" value="08:00">
+      <button class="primary" id="mornOn">Turn on morning practice</button><button id="mornOff" hidden>Turn off morning practice</button>
+      <p id="mornMsg" class="say" role="status"></p>
+    </div>
   </div>
   </details>
   <details id="claudeBox" class="fold"><summary><span>Connect Claude</span><small id="claudeShort">Off</small></summary>
@@ -192,7 +199,11 @@
 <main id="view-notes" class="view" hidden>
   <div id="noteKinds" class="three"><button data-kind="read">Reading</button><button data-kind="career">Career</button><button data-kind="comm">Communication</button></div>
   <div id="topics" hidden>
-    <div id="pasteBox"><button class="primary wide" id="paste">Paste from Claude</button><div id="pasteField" hidden><label for="pasteText">Ember note</label><textarea id="pasteText" rows="4"></textarea></div><p id="pasteNote" role="status"></p></div>
+    <div id="practiceBox"><button class="primary wide" id="startPractice">Start practice in Claude</button>
+      <p id="practiceMsg" class="say" role="status"></p>
+      <p id="practiceWeb" hidden>Claude app didn’t open? <a target="_blank" rel="noopener">Open it in the browser</a></p>
+      <details><summary>Open my practice chat directly</summary><label for="chatLink">Chat link</label><input id="chatLink" type="url" placeholder="https://claude.ai/chat/…" autocomplete="off"></details></div>
+    <div id="pasteBox"><button class="wide" id="paste">Paste from Claude</button><div id="pasteField" hidden><label for="pasteText">Ember note</label><textarea id="pasteText" rows="4"></textarea></div><p id="pasteNote" role="status"></p></div>
     <button class="wide" id="topicAdd"></button>
     <button id="topicUnfinished" class="unfinished" hidden><b>Unfinished note</b><small id="topicUnfinishedText"></small></button>
     <div id="fixBox"><h2>Keep working on</h2><ol id="fixRows"></ol></div>

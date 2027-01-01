@@ -226,3 +226,5 @@ body.writing #tabs{display:none}
 #askForm{margin-top:18px}#askForm label{font-weight:600;display:block;margin-bottom:6px}#askForm .primary{width:100%}
 .say{margin-top:12px!important}.head2+#askIntro{margin-top:8px}#linkCopy+p{margin-top:10px}
 #askWeb a{color:var(--yellow)}#askMsg{margin-bottom:0}
+#practiceBox details{margin-bottom:14px}#practiceBox summary{color:var(--soft);text-decoration:underline;padding:8px 0;cursor:pointer}#practiceBox label{font-weight:600;display:block;margin:8px 0 6px}#practiceWeb a{color:var(--yellow)}#practiceMsg{margin:4px 0 0!important}
+#mornBox{margin-top:22px;padding-top:18px;border-top:2px solid var(--line)}#mornBox .primary,#mornOff{margin-top:6px}

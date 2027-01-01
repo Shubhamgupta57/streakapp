@@ -69,6 +69,12 @@ export function compose(s: any, tz: string, now = new Date()) {
     body: (left.length ? `Still to do: ${names}.` : "Nothing ticked yet today. Even five minutes counts.") + (sunday ? " Your weekly review is ready too." : ""),
   };
 }
+// The morning practice reminder. Quiet on holidays and once today's practice is done.
+export function composePractice(s: any, tz: string, now = new Date()) {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+  if ((s.from && s.from <= today && today <= s.to) || s.practised === today) return null;
+  return { title: "Time for your English practice", body: "5 to 10 minutes while your mind is fresh. Tap to start.", open: "practice" };
+}
 async function send(rows: any[], make: (r: any) => unknown) {
   let sent = 0;
   for (const r of rows) {
@@ -246,7 +252,10 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({})), what = body?.do;
     if (what === "remind") {
       if (!await same(req.headers.get("x-ember-key") ?? "", (await secret("cron_key")) ?? crypto.randomUUID())) return reply({ error: "not allowed" }, 401);
-      return reply({ sent: await send(await db("rpc/ember_claim_due", { method: "POST", body: "{}" }), (r) => compose(r.summary, r.tz)) });
+      const evening = await send(await db("rpc/ember_claim_due", { method: "POST", body: "{}" }), (r) => compose(r.summary, r.tz));
+      // Missing until the newer reminders.sql has been run, and that must not stop the evening one.
+      const morning = await db("rpc/ember_claim_practice", { method: "POST", body: "{}" }).catch((e) => (console.error(e), []));
+      return reply({ sent: evening + await send(morning, (r) => composePractice(r.summary, r.tz)) });
     }
     if (!["test", "status", "link", "unlink", "ask"].includes(what)) return reply({ error: "unknown request" }, 400);
     const who = await fetch(`${URL_}/auth/v1/user`, { headers: { apikey: req.headers.get("apikey") ?? "", Authorization: req.headers.get("Authorization") ?? "" } });

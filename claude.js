@@ -15,7 +15,8 @@ function askMode(on) { inside = !!on; try { on ? localStorage.setItem('ember-ai'
 
 // ---- Connector link ----
 const usedText = t => t ? `Claude last connected on ${new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}.` : 'Claude hasn’t used the link yet.';
-function drawLink(s, msg = '') { $('claudeShort').textContent = s?.linked ? (s.used ? 'On' : 'Waiting for Claude') : 'Off'; $('linkOff').hidden = !s?.linked; resetTap($('linkMake'), s?.linked ? 'Make a new link' : 'Create link'); $('claudeMsg').textContent = msg; }
+const LINK = 'ember-link'; // the last known state, so the label is right as soon as Ember opens
+function drawLink(s, msg = '') { try { localStorage.setItem(LINK, JSON.stringify({ linked: !!s?.linked, used: s?.used || null })); } catch {} $('claudeShort').textContent = s?.linked ? (s.used ? 'On' : 'Waiting for Claude') : 'Off'; $('linkOff').hidden = !s?.linked; resetTap($('linkMake'), s?.linked ? 'Make a new link' : 'Create link'); $('claudeMsg').textContent = msg; }
 async function linkJob(job) {
   if (!Cloud.session()) { $('claudeMsg').textContent = 'Sign in first, under Cloud save and backup.'; return; }
   $('linkMake').disabled = $('linkOff').disabled = true; $('claudeMsg').textContent = 'One moment…';
@@ -26,6 +27,11 @@ const makeLink = () => linkJob(async () => { const { link } = await ember('link'
 $('linkMake').onclick = e => $('linkOff').hidden ? makeLink() : twoTap(e.currentTarget, 'Tap again: the old link stops', makeLink);
 $('linkCopy').onclick = async () => { try { await navigator.clipboard.writeText($('linkText').value); $('claudeMsg').textContent = 'Copied.'; } catch { $('linkText').select(); $('claudeMsg').textContent = 'Press and hold the link to copy it.'; } };
 $('linkOff').onclick = () => linkJob(async () => { await ember('unlink'); $('linkBox').hidden = true; $('linkText').value = ''; drawLink(null, 'Disconnected. The old link no longer works.'); });
+async function checkLink() { // quietly, each time Ember opens
+  if (!Cloud.session()) return;
+  const s = draftless(LINK); if (s) drawLink(s); else $('claudeShort').textContent = 'Checking…';
+  try { const now = await ember('status'); if ($('linkBox').hidden) drawLink(now, $('claudeMsg').textContent); askMode(now.ai); } catch (e) { console.warn('Claude link:', e.message); if (!s) $('claudeShort').textContent = 'Tap to check'; }
+}
 if (!Cloud.enabled) $('claudeBox').hidden = true;
 
 // ---- Ask ----
@@ -61,3 +67,4 @@ async function askClaude(q) {
 $('askForm').onsubmit = e => { e.preventDefault(); $('askText').blur(); askClaude($('askText').value); };
 $('askClear').onclick = () => { turns = []; draft.set('ask', null); $('askMsg').textContent = ''; drawAsk(); };
 drawAsk();
+checkLink();

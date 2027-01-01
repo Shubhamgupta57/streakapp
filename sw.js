@@ -1,5 +1,5 @@
 // Change VERSION whenever you edit the app, so phones pick up the new files.
-const VERSION = 'ember-21';
+const VERSION = 'ember-22';
 const FILES = ['./', 'index.html', 'app.css', 'app.js', 'streak.js', 'quotes.js', 'config.js', 'gym.js', 'logs.js', 'cloud.js', 'journal.js', 'guide-core.js', 'guide.js', 'extras.js', 'claude.js', 'manifest.webmanifest',
   'fonts/bowlby.woff2', 'fonts/quicksand.woff2', 'fonts/hind-400.woff2', 'fonts/hind-600.woff2',
   'icons/rings-192.png', 'icons/rings-512.png', 'icons/rings-180.png'];
@@ -29,9 +29,12 @@ self.addEventListener('fetch', e => {
 // The daily reminder.
 self.addEventListener('push', e => {
   let m = {}; try { m = e.data.json(); } catch {}
-  e.waitUntil(self.registration.showNotification(m.title || 'Ember', { body: m.body || 'Today still counts.', icon: 'icons/rings-192.png', badge: 'icons/rings-192.png', tag: 'ember-daily' }));
+  e.waitUntil(self.registration.showNotification(m.title || 'Ember', { body: m.body || 'Today still counts.', icon: 'icons/rings-192.png', badge: 'icons/rings-192.png', tag: m.open === 'practice' ? 'ember-practice' : 'ember-daily', data: { open: m.open === 'practice' ? 'practice' : '' } }));
 });
 self.addEventListener('notificationclick', e => {
-  e.notification.close();
-  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(w => w[0] ? w[0].focus() : self.clients.openWindow('./')));
+  e.notification.close(); const open = e.notification.data?.open;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(w => {
+    if (!w[0]) return self.clients.openWindow(open ? './#practice' : './');
+    if (open) w[0].postMessage({ open }); return w[0].focus();
+  }));
 });

@@ -20,7 +20,7 @@ Keep the same web address afterwards. History is tied to it.
 ## Daily reminder (optional)
 1. Run `supabase/reminders.sql` in the SQL Editor.
 2. Edge Functions > Deploy a new function > Via Editor. Name it `ember`, paste `supabase/functions/ember/index.ts`, deploy, then turn off Verify JWT in its settings.
-3. In Ember, opened from the home screen, turn on Daily reminder.
+3. In Ember, opened from the home screen, turn on Daily reminder. Morning practice appears under it once it is on.
 
 ## Claude connector and Ask (optional)
 Both use the same `ember` function.
