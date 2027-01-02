@@ -228,3 +228,8 @@ body.writing #tabs{display:none}
 #askWeb a{color:var(--yellow)}#askMsg{margin-bottom:0}
 #practiceBox details{margin-bottom:14px}#practiceBox summary{color:var(--soft);text-decoration:underline;padding:8px 0;cursor:pointer}#practiceBox label{font-weight:600;display:block;margin:8px 0 6px}#practiceWeb a{color:var(--yellow)}#practiceMsg{margin:4px 0 0!important}
 #mornBox{margin-top:22px;padding-top:18px;border-top:2px solid var(--line)}#mornBox .primary,#mornOff{margin-top:6px}
+#body{display:grid;grid-template-columns:minmax(0,1fr) 128px;gap:14px;align-items:start;margin-top:16px}#bodyPic svg{display:block;width:100%;max-height:600px}
+#bodyPic g{fill:#7a726a;transition:fill .15s}#bodyPic .rest{fill:#3b3732}#bodyPic .did{fill:#2aae98}#bodyPic .on{fill:var(--yellow)}#bodyPic [data-m]{cursor:pointer}#bodyPic .hit{fill:none;stroke:transparent;stroke-width:34;pointer-events:stroke}
+#bodySides{margin:0 0 10px}#bodySides button{padding:8px 4px;min-height:42px;font-size:15px}#bodyNames{display:grid;gap:6px}
+#bodyNames button{display:flex;justify-content:space-between;align-items:center;gap:4px;min-height:42px;padding:6px 10px;text-align:left;font-size:15px;line-height:1.15;border-color:var(--line)}#bodyNames small{font-size:12px;color:var(--teal);white-space:nowrap}#bodyNames .did{border-color:#1f7f70}#bodyNames .on{background:var(--yellow);border-color:var(--yellow);color:#000}#bodyNames .on small{color:#000}
+#bodyKey{font-size:15px;margin-top:14px}#bodyKey:empty{display:none}#partBox{margin-top:22px}#partSub{margin-top:4px}#partTitle{scroll-margin:80px}#byDay{margin-top:18px}#partNext{margin-top:14px}#howStart{margin:14px 0 4px}

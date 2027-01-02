@@ -20,7 +20,7 @@ async function loadGuide() { // the full list, once per visit
     const r = await fetch(`${GUIDE_URL}exercises.json`, { signal: AbortSignal.timeout?.(30000) }); if (!r.ok) throw new Error(r.status);
     const str = v => typeof v === 'string' ? v : '', strs = v => Array.isArray(v) ? v.filter(x => typeof x === 'string') : [];
     const rest = (await r.json()).exercises.filter(e => /^[a-z0-9-]+$/.test(e?.id) && e.name_en && !GUIDE_CORE.some(c => c.id === e.id)).map(e => ({
-      id: e.id, name_en: str(e.name_en), body_part: str(e.body_part), equipment: str(e.equipment), difficulty: str(e.difficulty), still: !e.images?.flat?.start,
+      id: e.id, name_en: str(e.name_en), body_part: str(e.body_part), equipment: str(e.equipment), category: str(e.category), difficulty: str(e.difficulty), still: !e.images?.flat?.start,
       primary_muscles: strs(e.primary_muscles), secondary_muscles: strs(e.secondary_muscles), instructions_en: strs(e.instructions_en), tips_en: strs(e.tips_en) }));
     guideAll = [...GUIDE_CORE, ...rest]; guideState = 'ready';
   } catch { guideState = 'failed'; }
@@ -89,6 +89,7 @@ $('howPlans').onclick = e => {
 };
 
 // ---- Search ----
+const guideRow = (e, note = '') => `<button class="ex guide" data-g="${e.id}"><span class="pic">${guideImg(e, 'peak')}</span><span><b>${esc(guideTitle(e))}</b><small>${esc([GROUPS[e.body_part], note || capital(muscles(e.primary_muscles).join(', '))].filter(Boolean).join('. '))}</small></span><em>›</em></button>`;
 function openGuide(forEx = null) { gymTo('guide'); pickFor = forEx; guideShown = 30; $('guideFind').value = forEx ? exName(forEx) : ''; loadGuide(); renderGuide(); }
 function searchGuide(text) {
   const words = tidy(text).toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(' ').filter(Boolean).map(w => w.length > 3 ? w.replace(/s$/, '') : w);
@@ -106,7 +107,7 @@ function renderGuide() {
   $('guideNone').hidden = !pickFor;
   $('guideState').textContent = guideState === 'loading' ? 'Loading the full list…' : guideState === 'failed' ? `Can’t load the full list right now. Showing the ${GUIDE_CORE.length} saved on your phone.` : !list.length ? 'Nothing found. Try another name, or a muscle such as “biceps”.' : q ? plural(list.length, 'exercise') : `${list.length} exercises`;
   $('guideRetry').hidden = guideState !== 'failed';
-  $('guideRows').innerHTML = list.slice(0, guideShown).map(e => `<button class="ex guide" data-g="${e.id}"><span class="pic">${guideImg(e, 'peak')}</span><span><b>${esc(guideTitle(e))}</b><small>${esc([GROUPS[e.body_part], capital(muscles(e.primary_muscles).join(', '))].filter(Boolean).join('. '))}</small></span><em>›</em></button>`).join('');
+  $('guideRows').innerHTML = list.slice(0, guideShown).map(e => guideRow(e)).join('');
   $('guideMore').hidden = list.length <= guideShown;
 }
 $('openGuide').onclick = () => openGuide();

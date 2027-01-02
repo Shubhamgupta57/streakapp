@@ -86,6 +86,12 @@ $('bars').onclick = e => { const b = e.target.closest('[data-d]'); if (b) { week
 $('weekRows').onclick = e => { const b = e.target.closest('[data-x]'); if (b) openChart(b.dataset.x); };
 $('weekEdit').onclick = e => { goToDay(e.currentTarget.dataset.d); $('logHead').scrollIntoView({ behavior: 'smooth' }); };
 
+// One of your exercises: its picture, the last numbers and what is logged on this date.
+function exerciseRow(x) {
+  const now = liftOn(x, gymDay), last = lastLift(x, gymDay), ch = now && last && changeText(now.sets, last.sets);
+  return `<div class="exRow">${picButton(x)}<button class="ex" data-x="${x}"><span><b>${esc(exName(x))}</b><small>${last ? `Last time ${setsText(last.sets)}` : 'Not logged before'}</small>${now ? `<small class="now">${(gymDay === today) ? 'Today' : fmt(gymDay, { day: 'numeric', month: 'short' })} ${setsText(now.sets)}</small>` : ''}</span>
+      <em class="${ch?.up ? 'up' : ''}">${ch ? ch.text : now ? 'Logged' : 'Log'}</em></button></div>`;
+}
 function renderGym() {
   renderWeek();
   const all = plans();
@@ -100,11 +106,7 @@ function renderGym() {
   $('planTitle').textContent = plan.name;
   const shown = plan.list.filter(x => state.exercises[x]), groups = [...new Set(shown.map(groupOf))]; // kept together by muscle group
   if (guideState === 'idle' && shown.some(x => !guideFor(x) && state.exercises[x].g !== 'none')) loadGuide(); // look for pictures of your own exercises
-  const rows = shown.map(x => {
-    const now = liftOn(x, gymDay), last = lastLift(x, gymDay), ch = now && last && changeText(now.sets, last.sets);
-    return [groupOf(x), `<div class="exRow">${picButton(x)}<button class="ex" data-x="${x}"><span><b>${esc(exName(x))}</b><small>${last ? `Last time ${setsText(last.sets)}` : 'Not logged before'}</small>${now ? `<small class="now">${isToday ? 'Today' : fmt(gymDay, { day: 'numeric', month: 'short' })} ${setsText(now.sets)}</small>` : ''}</span>
-      <em class="${ch?.up ? 'up' : ''}">${ch ? ch.text : now ? 'Logged' : 'Log'}</em></button></div>`];
-  });
+  const rows = shown.map(x => [groupOf(x), exerciseRow(x)]);
   $('exercises').innerHTML = groups.map(g => (groups.length > 1 ? `<h3>${g}</h3>` : '') + rows.filter(r => r[0] === g).map(r => r[1]).join('')).join('')
     || '<p>No exercises yet. Say or type one above, or add some from the exercise guide.</p>';
   // The dashboard only lets today and yesterday be ticked, so the same goes here.
@@ -113,6 +115,7 @@ function renderGym() {
   if (h) $('finish').textContent = `Finish workout and tick “${h.name}”`;
   $('finishNote').textContent = !h || !any ? '' : ticked ? `“${h.name}” is ticked for this day.` : open ? '' : 'Saved in your record. Days before yesterday can’t be ticked for the streak.';
 
+  renderBody();
   const inMonth = lifts().filter(l => l.day.startsWith(gymMonth)), ids = [...new Set(inMonth.map(l => l.ex))].sort((a, b) => exName(a).localeCompare(exName(b)));
   $('gymMonth').textContent = monthTitle(gymMonth);
   $('gymNext').disabled = gymMonth >= today.slice(0, 7);
@@ -139,10 +142,10 @@ $('finish').onclick = () => { if (rollover()) return; const h = gymHabit(); show
 // Logging one exercise. `log.sets` holds what is typed, as text.
 let log = null;
 const asText = sets => sets.map(s => s.map(v => v === null ? '' : String(v)));
-function openLift({ ex, day, sets, heard, name }) {
+function openLift({ ex, day, sets, heard, name, g }) {
   const saved = ex && liftOn(ex, day), last = ex && lastLift(ex, day), d = draft.get('lift');
   const kept = !sets && d && d.ex === ex && d.day === day && d.sets;
-  log = { ex, day, name: name || '', heard, sets: kept || asText(sets || saved?.sets || last?.sets || [[null, null]]) };
+  log = { ex, day, name: name || '', heard, g, sets: kept || asText(sets || saved?.sets || last?.sets || [[null, null]]) };
   $('liftTitle').textContent = ex ? exName(ex) : 'New exercise';
   $('liftNameBox').hidden = !!ex; $('liftName').value = log.name;
   $('liftHeard').hidden = !(heard && ex && heard.toLowerCase() !== exName(ex).toLowerCase());
@@ -181,10 +184,14 @@ $('liftForm').onsubmit = e => {
     const name = tidy($('liftName').value).slice(0, LIMITS.exercise);
     if (!name) { $('liftHint').textContent = 'Give the exercise a name.'; $('liftName').focus(); return; }
     ex = exerciseFor(name);
+    if (log.g && !guideFor(ex)) state.exercises[ex] = { ...state.exercises[ex], g: log.g, at: Date.now() };
   }
-  const plan = state.plans[planId], now = Date.now();
-  state.lifts[`${log.day}_${ex}`] = { day: log.day, ex, plan: state.lifts[`${log.day}_${ex}`]?.plan || planId, sets, at: now };
-  if (!plan.list.includes(ex) && log.day === gymDay && plan.list.length < LIMITS.perPlan) { plan.list.push(ex); plan.at = now; }
+  // By muscle, your split stays as it is: the workout is filed under the day that has this exercise.
+  const byMuscle = gymView === 'muscle', has = id => state.plans[id]?.list.includes(ex);
+  const into = !byMuscle || has(planId) ? planId : planOn(log.day) || plans().find(p => has(p.id))?.id || planId;
+  const plan = state.plans[into], now = Date.now();
+  state.lifts[`${log.day}_${ex}`] = { day: log.day, ex, plan: state.lifts[`${log.day}_${ex}`]?.plan || into, sets, at: now };
+  if (!byMuscle && !plan.list.includes(ex) && log.day === gymDay && plan.list.length < LIMITS.perPlan) { plan.list.push(ex); plan.at = now; }
   weekMon = mondayOf(log.day) === mondayOf(today) ? null : mondayOf(log.day); weekDay = log.day; // show what was just saved
   draft.set('lift'); save(); render(); $('lift').close();
   $('sayNote').textContent = `Saved ${exName(ex)} for ${fmt(log.day)}: ${setsText(sets)}.`;

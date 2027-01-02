@@ -37,3 +37,5 @@ Both use the same `ember` function.
 
 ## Exercise drawings
 [Exercise data by RepDB (repdb.co)](https://repdb.co), free tier. The drawings in `guide/` and the text in `guide-core.js` belong to RepDB and are used here inside the app under [their licence](https://github.com/sergei-argutin/exercise-dataset/blob/main/LICENSE-DATA.md). Don't republish them as a dataset.
+
+The body drawing on the Gym page (`body-map.js`) is adapted from [react-native-body-highlighter](https://www.npmjs.com/package/react-native-body-highlighter), MIT licence, included in that file.

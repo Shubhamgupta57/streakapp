@@ -155,9 +155,26 @@
     <p id="sayNote" role="status"></p>
   </form>
   <section>
+    <div id="gymView" class="two"><button data-v="muscle">By muscle</button><button data-v="day">By day</button></div>
+    <div id="byMuscle">
+      <div id="body"><div id="bodyPic"></div><div>
+        <div id="bodySides" class="two"><button data-s="front">Front</button><button data-s="back">Back</button></div>
+        <div id="bodyNames"></div></div></div>
+      <p id="bodyKey"></p>
+      <div id="partBox" hidden>
+        <div class="head2"><h2 id="partTitle"></h2><button id="bodyTop">Body ↑</button></div>
+        <p id="partSub"></p>
+        <h3 id="partMineHead">Your exercises</h3><div id="partMine"></div>
+        <h3 id="partMoreHead"></h3><div id="partMore"></div>
+        <p id="partState" role="status"></p>
+        <button id="partNext" class="wide"></button>
+      </div>
+    </div>
+    <div id="byDay">
     <div id="plans"></div>
     <div class="head2"><h2 id="planTitle"></h2><button id="editPlan">Edit day</button></div>
     <div id="exercises"></div>
+    </div>
     <button class="primary wide" id="finish" hidden></button>
     <p id="finishNote"></p>
   </section>
@@ -178,7 +195,7 @@
   <div id="howMine"><button class="primary wide" id="howLog">Log this exercise</button></div>
   <h3>How to do it</h3><ol id="howSteps"></ol>
   <h3 id="howTipsHead">Good form</h3><ul id="howTips"></ul>
-  <div id="howAdd"><h3>Add it to a day</h3><div id="howPlans"></div></div>
+  <div id="howAdd"><button class="primary wide" id="howStart">Log this exercise</button><h3>Add it to a day</h3><div id="howPlans"></div></div>
   <button id="howChange" class="wide">Wrong picture? Choose another</button>
   <p class="credit">Use this as a reminder, not as medical advice. <a href="https://repdb.co" rel="noopener" target="_blank">Exercise data by RepDB (repdb.co)</a></p>
 </div>
@@ -335,7 +352,9 @@
 <script src="guide-core.js"></script>
 <script src="app.js"></script>
 <script src="journal.js"></script>
+<script src="body-map.js"></script>
 <script src="guide.js"></script>
+<script src="body.js"></script>
 <script src="extras.js"></script>
 <script src="claude.js"></script>
 </body>
