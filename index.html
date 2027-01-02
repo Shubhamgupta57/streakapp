@@ -136,15 +136,7 @@
 
 <main id="view-gym" class="view" hidden>
 <div id="gym-main">
-  <div class="head2"><h1>Gym record</h1><button id="openGuide">Exercise guide</button></div>
-  <div id="week">
-    <div class="monthbar"><button id="weekPrev" aria-label="Week before">‹</button><div><h2 id="weekTitle"></h2><small id="weekDates"></small></div><button id="weekNext" aria-label="Week after">›</button></div>
-    <div id="weekMode" class="two"><button data-mode="days">By day</button><button data-mode="versus" id="versusBtn"></button></div>
-    <div id="weekDays"><div id="bars"></div><h3 id="weekDay"></h3><div id="weekRows"></div><button id="weekEdit"></button></div>
-    <div id="weekVersus"></div>
-    <p id="weekNote"></p>
-  </div>
-  <h2 id="logHead">Log a workout</h2>
+  <div class="head2" id="logHead"><h1>Gym log</h1><button id="openGuide">Exercise guide</button></div>
   <div id="dayBar"><button id="dayPrev" aria-label="Day before">‹</button>
     <label><b id="dayText"></b><small id="daySub"></small><input id="dayPick" type="date" aria-label="Workout date"></label>
     <button id="dayNext" aria-label="Day after">›</button></div>
@@ -155,29 +147,19 @@
     <p id="sayNote" role="status"></p>
   </form>
   <section>
-    <div id="gymView" class="two"><button data-v="muscle">By muscle</button><button data-v="day">By day</button></div>
-    <div id="byMuscle">
-      <div id="body"><div id="bodyPic"></div><div>
-        <div id="bodySides" class="two"><button data-s="front">Front</button><button data-s="back">Back</button></div>
-        <div id="bodyNames"></div></div></div>
-      <p id="bodyKey"></p>
-      <div id="partBox" hidden>
-        <div class="head2"><h2 id="partTitle"></h2><button id="bodyTop">Body ↑</button></div>
-        <p id="partSub"></p>
-        <h3 id="partMineHead">Your exercises</h3><div id="partMine"></div>
-        <h3 id="partMoreHead"></h3><div id="partMore"></div>
-        <p id="partState" role="status"></p>
-        <button id="partNext" class="wide"></button>
-      </div>
-    </div>
-    <div id="byDay">
     <div id="plans"></div>
     <div class="head2"><h2 id="planTitle"></h2><button id="editPlan">Edit day</button></div>
     <div id="exercises"></div>
-    </div>
     <button class="primary wide" id="finish" hidden></button>
     <p id="finishNote"></p>
   </section>
+  <div id="week">
+    <div class="monthbar"><button id="weekPrev" aria-label="Week before">‹</button><div><h2 id="weekTitle"></h2><small id="weekDates"></small></div><button id="weekNext" aria-label="Week after">›</button></div>
+    <div id="weekMode" class="two"><button data-mode="days">By day</button><button data-mode="versus" id="versusBtn"></button></div>
+    <div id="weekDays"><div id="bars"></div><h3 id="weekDay"></h3><div id="weekRows"></div><button id="weekEdit"></button></div>
+    <div id="weekVersus"></div>
+    <p id="weekNote"></p>
+  </div>
   <section>
     <div class="monthbar"><button type="button" id="gymPrev" aria-label="Previous month">‹</button><h2 id="gymMonth"></h2><button type="button" id="gymNext" aria-label="Next month">›</button></div>
     <p id="gymCount"></p>
@@ -207,6 +189,20 @@
   <button id="guideNone" class="wide">Use no picture</button>
   <p id="guideState" role="status"></p>
   <button id="guideRetry" hidden>Try again</button>
+  <div id="byMuscle">
+      <div id="body"><div id="bodyPic"></div><div>
+        <div id="bodySides" class="two"><button data-s="front">Front</button><button data-s="back">Back</button></div>
+        <div id="bodyNames"></div></div></div>
+      <p id="bodyKey"></p>
+      <div id="partBox" hidden>
+        <div class="head2"><h2 id="partTitle"></h2><button id="bodyTop">Body ↑</button></div>
+        <p id="partSub"></p>
+        <h3 id="partMineHead">Your exercises</h3><div id="partMine"></div>
+        <h3 id="partMoreHead"></h3><div id="partMore"></div>
+        <p id="partState" role="status"></p>
+        <button id="partNext" class="wide"></button>
+      </div>
+  </div>
   <div id="guideRows"></div>
   <button id="guideMore" class="wide">Show more</button>
   <p class="credit"><a href="https://repdb.co" rel="noopener" target="_blank">Exercise data by RepDB (repdb.co)</a></p>
@@ -307,7 +303,7 @@
 </main>
 <nav id="tabs" aria-label="Sections">
   <button data-tab="today" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.500 2c1 5 8 8 8 13a8.500 7.500 0 0 1-17 0c0-3 2-5 3-7 .6 1.500 1.200 2 2 2.500C8 7.500 9.500 4.500 12.500 2Z"/></svg>Dashboard</button>
-  <button data-tab="gym"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14M3.500 8v8M17 5v14M20.500 8v8M7 12h10"/></svg>Gym record</button>
+  <button data-tab="gym"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14M3.500 8v8M17 5v14M20.500 8v8M7 12h10"/></svg>Gym log</button>
   <button data-tab="notes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-2-2-5-2.500-9-2.500V18c4 0 7 .5 9 2.500 2-2 5-2.500 9-2.500V3.500C17 3.500 14 4 12 6Zm0 0v14"/></svg>Notes</button>
   <button data-tab="ask"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4.500h16v12h-9l-5 4v-4H4Z"/><path d="M8.500 10.500h.01M12 10.500h.01M15.500 10.500h.01"/></svg>Ask</button>
 </nav>

@@ -115,7 +115,7 @@ function renderGym() {
   if (h) $('finish').textContent = `Finish workout and tick “${h.name}”`;
   $('finishNote').textContent = !h || !any ? '' : ticked ? `“${h.name}” is ticked for this day.` : open ? '' : 'Saved in your record. Days before yesterday can’t be ticked for the streak.';
 
-  renderBody();
+  if (gymScreen === 'guide') renderGuide();
   const inMonth = lifts().filter(l => l.day.startsWith(gymMonth)), ids = [...new Set(inMonth.map(l => l.ex))].sort((a, b) => exName(a).localeCompare(exName(b)));
   $('gymMonth').textContent = monthTitle(gymMonth);
   $('gymNext').disabled = gymMonth >= today.slice(0, 7);
@@ -142,10 +142,10 @@ $('finish').onclick = () => { if (rollover()) return; const h = gymHabit(); show
 // Logging one exercise. `log.sets` holds what is typed, as text.
 let log = null;
 const asText = sets => sets.map(s => s.map(v => v === null ? '' : String(v)));
-function openLift({ ex, day, sets, heard, name, g }) {
+function openLift({ ex, day, sets, heard, name, g, free }) {
   const saved = ex && liftOn(ex, day), last = ex && lastLift(ex, day), d = draft.get('lift');
   const kept = !sets && d && d.ex === ex && d.day === day && d.sets;
-  log = { ex, day, name: name || '', heard, g, sets: kept || asText(sets || saved?.sets || last?.sets || [[null, null]]) };
+  log = { ex, day, name: name || '', heard, g, free, sets: kept || asText(sets || saved?.sets || last?.sets || [[null, null]]) };
   $('liftTitle').textContent = ex ? exName(ex) : 'New exercise';
   $('liftNameBox').hidden = !!ex; $('liftName').value = log.name;
   $('liftHeard').hidden = !(heard && ex && heard.toLowerCase() !== exName(ex).toLowerCase());
@@ -168,7 +168,7 @@ $('sets').oninput = e => { const { i, k } = e.target.dataset; log.sets[i][k] = e
 $('sets').onfocusin = e => e.target.select?.();
 $('sets').onclick = e => { const b = e.target.closest('[data-del]'); if (b) { log.sets.splice(+b.dataset.del, 1); drawSets(); keepLift(); } };
 $('addSet').onclick = () => { log.sets.push([...log.sets.at(-1)]); drawSets(); keepLift(); };
-$('liftNew').onclick = () => { const sets = log.sets.map(s => [...s]), heard = log.heard; openLift({ ex: null, day: log.day, name: heard, sets: [[null, null]] }); log.sets = sets; drawSets(); };
+$('liftNew').onclick = () => { const sets = log.sets.map(s => [...s]), heard = log.heard; openLift({ free: log.free, ex: null, day: log.day, name: heard, sets: [[null, null]] }); log.sets = sets; drawSets(); };
 $('liftForm').onsubmit = e => {
   e.preventDefault(); rollover();
   const sets = [];
@@ -186,12 +186,12 @@ $('liftForm').onsubmit = e => {
     ex = exerciseFor(name);
     if (log.g && !guideFor(ex)) state.exercises[ex] = { ...state.exercises[ex], g: log.g, at: Date.now() };
   }
-  // By muscle, your split stays as it is: the workout is filed under the day that has this exercise.
-  const byMuscle = gymView === 'muscle', has = id => state.plans[id]?.list.includes(ex);
-  const into = !byMuscle || has(planId) ? planId : planOn(log.day) || plans().find(p => has(p.id))?.id || planId;
+  // From the guide, your split stays as it is: the workout is filed under the day that has this exercise.
+  const free = log.free, has = id => state.plans[id]?.list.includes(ex);
+  const into = !free || has(planId) ? planId : planOn(log.day) || plans().find(p => has(p.id))?.id || planId;
   const plan = state.plans[into], now = Date.now();
   state.lifts[`${log.day}_${ex}`] = { day: log.day, ex, plan: state.lifts[`${log.day}_${ex}`]?.plan || into, sets, at: now };
-  if (!byMuscle && !plan.list.includes(ex) && log.day === gymDay && plan.list.length < LIMITS.perPlan) { plan.list.push(ex); plan.at = now; }
+  if (!free && !plan.list.includes(ex) && log.day === gymDay && plan.list.length < LIMITS.perPlan) { plan.list.push(ex); plan.at = now; }
   weekMon = mondayOf(log.day) === mondayOf(today) ? null : mondayOf(log.day); weekDay = log.day; // show what was just saved
   draft.set('lift'); save(); render(); $('lift').close();
   $('sayNote').textContent = `Saved ${exName(ex)} for ${fmt(log.day)}: ${setsText(sets)}.`;

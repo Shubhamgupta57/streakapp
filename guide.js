@@ -26,7 +26,7 @@ async function loadGuide() { // the full list, once per visit
   } catch { guideState = 'failed'; }
   if (tab === 'gym') { if (gymScreen === 'guide') renderGuide(); else if (gymScreen === 'main') renderGym(); }
 }
-addEventListener('online', () => { if (guideState === 'failed') guideState = 'idle'; }); // one automatic try, then again when internet is back
+addEventListener('online', () => { if (guideState !== 'failed') return; guideState = 'idle'; if (tab === 'gym' && gymScreen === 'guide') { loadGuide(); renderGuide(); } }); // one automatic try, then again when internet is back
 // Which guide entry belongs to one of your exercises: your own pick first, then a close match on the name.
 const matched = new Map();
 function guideFor(x) {
@@ -76,7 +76,7 @@ function renderHow() {
     return `<button data-p="${p.id}"${has || full ? ' disabled' : ''}>${has ? '✓ ' : '+ '}${esc(p.name)}</button>`; }).join('');
 }
 $('howPause').onclick = () => { const on = $('howPic').classList.toggle('paused'); $('howPause').textContent = on ? 'Play' : 'Pause'; };
-$('howLog').onclick = () => { const x = howEx; gymReturn(); openLift({ ex: x, day: gymDay }); };
+$('howLog').onclick = () => { const x = howEx; gymReturn(); openLift({ ex: x, day: gymDay, free: gymScreen === 'guide' }); };
 $('howChange').onclick = () => { const x = howEx; openGuide(x); };
 $('howPlans').onclick = e => {
   const b = e.target.closest('[data-p]'); if (!b) return;
@@ -101,14 +101,17 @@ function searchGuide(text) {
   return (hit.length ? hit : guideAll.filter(e => score(e) > 0.45)).map(e => [score(e), e]).sort((a, b) => b[0] - a[0]).map(x => x[1]);
 }
 function renderGuide() {
-  const list = searchGuide($('guideFind').value), q = tidy($('guideFind').value);
+  const q = tidy($('guideFind').value), byBody = !q && !pickFor; // the body, unless you search or choose a picture
+  for (const id of ['guideState', 'guideRows', 'guideMore']) $(id).hidden = byBody; $('byMuscle').hidden = !byBody;
+  const list = byBody ? [] : searchGuide(q);
   $('guideTitle').textContent = pickFor ? 'Choose a picture' : 'Exercise guide';
   $('guideSub').textContent = pickFor ? `For ${exName(pickFor)}. Tap the one that matches.` : '';
   $('guideNone').hidden = !pickFor;
   $('guideState').textContent = guideState === 'loading' ? 'Loading the full list…' : guideState === 'failed' ? `Can’t load the full list right now. Showing the ${GUIDE_CORE.length} saved on your phone.` : !list.length ? 'Nothing found. Try another name, or a muscle such as “biceps”.' : q ? plural(list.length, 'exercise') : `${list.length} exercises`;
-  $('guideRetry').hidden = guideState !== 'failed';
+  $('guideRetry').hidden = byBody || guideState !== 'failed';
   $('guideRows').innerHTML = list.slice(0, guideShown).map(e => guideRow(e)).join('');
   $('guideMore').hidden = list.length <= guideShown;
+  if (byBody) renderBody();
 }
 $('openGuide').onclick = () => openGuide();
 $('guideFind').oninput = () => { guideShown = 30; renderGuide(); };

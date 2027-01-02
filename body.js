@@ -1,4 +1,4 @@
-// Gym page, by muscle: tap a muscle on the body to see the exercises that train it.
+// Exercise guide: tap a muscle on the body to see the exercises that train it.
 // Uses BODY_MAP (body-map.js) and the exercise guide (guide.js).
 const PARTS = { // name, and the guide's muscles that belong to it
   chest: ['Chest', 'pectoralis_major'], shoulders: ['Shoulders', 'anterior_deltoid', 'lateral_deltoid', 'posterior_deltoid', 'infraspinatus_teres_minor', 'supraspinatus'],
@@ -8,8 +8,8 @@ const PARTS = { // name, and the guide's muscles that belong to it
   lowerback: ['Lower back', 'erector_spinae', 'quadratus_lumborum'], glutes: ['Glutes', 'gluteus_maximus', 'gluteus_medius', 'abductors'], hams: ['Hamstrings', 'hamstrings'] };
 const SIDES = { front: ['chest', 'shoulders', 'biceps', 'forearms', 'abs', 'quads', 'inner', 'calves'], back: ['shoulders', 'upperback', 'lats', 'triceps', 'lowerback', 'forearms', 'glutes', 'hams', 'calves'] };
 const GYM_KIT = /barbell|dumbbell|cable|machine|ez_bar|leg_|hack_squat|pec_deck|flat_bench|pull_up_bar/;
-let gymView = 'muscle', bodySide = 'front', part = null, partShown = 10, partAlso = false;
-try { if (localStorage.getItem('ember-gym-view') === 'day') gymView = 'day'; } catch {}
+let bodySide = 'front', part = null, partShown = 10, partAlso = false;
+try { localStorage.removeItem('ember-gym-view'); } catch {}
 
 const partsOf = list => Object.keys(PARTS).filter(p => (list || []).some(m => PARTS[p].includes(m)));
 const trains = (e, p) => (e?.primary_muscles || []).some(m => PARTS[p].includes(m)), helps = (e, p) => !trains(e, p) && (e?.secondary_muscles || []).some(m => PARTS[p].includes(m));
@@ -18,10 +18,6 @@ const myExercises = () => [...new Set([...plans().flatMap(p => p.list), ...lifts
 const ownFor = id => myExercises().find(x => guideFor(x)?.id === id) || Object.keys(state.exercises).find(x => guideFor(x)?.id === id);
 
 function renderBody() {
-  for (const b of $('gymView').children) b.setAttribute('aria-pressed', b.dataset.v === gymView);
-  $('byMuscle').hidden = gymView !== 'muscle'; $('byDay').hidden = gymView !== 'day';
-  if (gymView !== 'muscle') return;
-  if (guideState === 'idle') loadGuide();
   // Sets for each muscle in the last 7 days, and the last day it was trained.
   const from = addDays(today, -6), sets = {}, last = {};
   for (const l of lifts()) for (const p of partsOf(guideFor(l.ex)?.primary_muscles)) { last[p] = l.day; if (l.day >= from) sets[p] = (sets[p] || 0) + l.sets.length; }
@@ -53,12 +49,14 @@ function pickPart(p) {
   part = part === p ? null : p; partShown = 10; partAlso = false; renderBody();
   if (part) $('partTitle').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
 }
-$('gymView').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; gymView = b.dataset.v; try { localStorage.setItem('ember-gym-view', gymView); } catch {} renderGym(); };
 $('bodySides').onclick = e => { const b = e.target.closest('[data-s]'); if (b) { bodySide = b.dataset.s; if (part && !BODY_MAP[bodySide][part]) part = null; renderBody(); } };
 $('bodyPic').onclick = $('bodyNames').onclick = e => { const b = e.target.closest('[data-m]'); if (b) pickPart(b.dataset.m); };
-$('partMine').onclick = e => $('exercises').onclick(e);
+$('partMine').onclick = e => {
+  const p = e.target.closest('[data-how]'), b = e.target.closest('[data-x]');
+  if (p) openHow(guideFor(p.dataset.how).id, p.dataset.how); else if (b) { rollover(); openLift({ ex: b.dataset.x, day: gymDay, free: true }); }
+};
 $('partMore').onclick = e => { const b = e.target.closest('[data-g]'); if (b) openHow(b.dataset.g); };
 $('partNext').onclick = () => { const left = guideAll.length && $('partNext').textContent.startsWith('Show more'); if (!left) partAlso = true; partShown += 10; renderBody(); };
-$('bodyTop').onclick = () => $('gymView').scrollIntoView({ behavior: 'smooth' });
+$('bodyTop').onclick = () => $('body').scrollIntoView({ behavior: 'smooth' });
 // Log straight from the guide. The exercise joins your record when you save the first set.
-$('howStart').onclick = () => { const g = guideById(howId), x = ownFor(g.id); rollover(); gymReturn(); x ? openLift({ ex: x, day: gymDay }) : openLift({ ex: null, day: gymDay, name: guideTitle(g).slice(0, LIMITS.exercise), g: g.id }); };
+$('howStart').onclick = () => { const g = guideById(howId), x = ownFor(g.id); rollover(); gymReturn(); x ? openLift({ ex: x, day: gymDay, free: true }) : openLift({ ex: null, day: gymDay, name: guideTitle(g).slice(0, LIMITS.exercise), g: g.id, free: true }); };

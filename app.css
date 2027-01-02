@@ -232,4 +232,5 @@ body.writing #tabs{display:none}
 #bodyPic g{fill:#7a726a;transition:fill .15s}#bodyPic .rest{fill:#3b3732}#bodyPic .did{fill:#2aae98}#bodyPic .on{fill:var(--yellow)}#bodyPic [data-m]{cursor:pointer}#bodyPic .hit{fill:none;stroke:transparent;stroke-width:34;pointer-events:stroke}
 #bodySides{margin:0 0 10px}#bodySides button{padding:8px 4px;min-height:42px;font-size:15px}#bodyNames{display:grid;gap:6px}
 #bodyNames button{display:flex;justify-content:space-between;align-items:center;gap:4px;min-height:42px;padding:6px 10px;text-align:left;font-size:15px;line-height:1.15;border-color:var(--line)}#bodyNames small{font-size:12px;color:var(--teal);white-space:nowrap}#bodyNames .did{border-color:#1f7f70}#bodyNames .on{background:var(--yellow);border-color:var(--yellow);color:#000}#bodyNames .on small{color:#000}
-#bodyKey{font-size:15px;margin-top:14px}#bodyKey:empty{display:none}#partBox{margin-top:22px}#partSub{margin-top:4px}#partTitle{scroll-margin:80px}#byDay{margin-top:18px}#partNext{margin-top:14px}#howStart{margin:14px 0 4px}
+#bodyKey{font-size:15px;margin-top:14px}#bodyKey:empty{display:none}#partBox{margin-top:22px}#partSub{margin-top:4px}#partTitle{scroll-margin:80px}#partNext{margin-top:14px}#howStart{margin:14px 0 4px}
+#gym-main #week{margin-top:34px}#gym-main #logHead{scroll-margin:20px}

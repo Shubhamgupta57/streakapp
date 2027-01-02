@@ -1,5 +1,5 @@
 // Change VERSION whenever you edit the app, so phones pick up the new files.
-const VERSION = 'ember-26';
+const VERSION = 'ember-27';
 const FILES = ['./', 'index.html', 'app.css', 'app.js', 'streak.js', 'quotes.js', 'config.js', 'gym.js', 'logs.js', 'cloud.js', 'journal.js', 'guide-core.js', 'body-map.js', 'guide.js', 'body.js', 'extras.js', 'claude.js', 'manifest.webmanifest',
   'fonts/bowlby.woff2', 'fonts/quicksand.woff2', 'fonts/hind-400.woff2', 'fonts/hind-600.woff2',
   'icons/rings-192.png', 'icons/rings-512.png', 'icons/rings-180.png'];
